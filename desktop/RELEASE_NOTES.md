@@ -2,9 +2,27 @@
 
 Раздел `## <версия>` попадает на страницу релиза GitHub (workflow Desktop build). Пиши человеческим языком: что изменилось для пользователя, без названий файлов и коммитов. Сначала по-русски, затем коротко по-английски.
 
+## 0.3.0
+
+- **Проверенные идеи.** Новая кнопка «Идеи» слева. Каждая полная проверка стратегии сохраняется: рынок, период, число сделок, результат после издержек и статус. Спросите про ту же идею ещё раз, и Panda начнёт с прошлого результата. Числа и статус считает программа, руками их не поменять. Автопоиск этот список не видит, чтобы не подсмотреть отложенную часть истории.
+- **Сканер рынка.** Новая задача «Сканер» в чате: структура, неснятая ликвидность, уровни и живые сетапы на трёх таймфреймах, сразу с отметками на графике. У каждого сетапа показана его история после спреда и комиссии.
+- **Стратегии из интернета.** Panda ищет опубликованные правила, читает страницы, проверяет их на ваших данных и даёт ссылки. Выключается в «Настройках», в автопоиске и Replay интернет всегда закрыт.
+- **Автопоиск стал строже.** 68 критериев на выбор, до трёх других рынков, которые кандидат тоже обязан пройти, поправка на число попыток. То, что её не прошло, так и называется: «кандидат, не доказано». Автопоиск теперь есть и на телефоне.
+- **Деск.**
+  - Четырнадцать встроенных разведчиков сами ищут сетапы: снятие ликвидности, FVG, ордер-блок, пробои Лондона и Нью-Йорка и другие. Каждый сначала проверяется на истории вашего рынка.
+  - Стратег (Claude), выключен по умолчанию: отбирает сигналы или сам выбирает сделки. Его решения можно проверить слепым бэктестом. Каждый вызов расходует лимит вашей подписки.
+  - Издержки считаются полностью, со спредом и комиссией на вход и выход. Есть трейлинг-стоп, предел худшего случая за день и закрытие всех позиций к заданному часу.
+- **Офис «Дейтрейдеры».** Одиннадцать агентов торгуют пробой открытия Нью-Йорка на бумажном счёте по правилам открытого проекта day-trader-skill (MIT, Jake Schincariol). Это учебный офис: на истории 2018–2026 эти правила после издержек в минусе.
+- **Исправлено:** фильтр старшего таймфрейма в длинных проверках видел только последние 5000 баров; автопоиск ждёт, пока MT5 докачает историю.
+- Репозиторий теперь называется `ai-trading-lab`. Старые ссылки ведут на новый адрес.
+
+Реальный счёт по-прежнему закрыт: деск работает на бумаге, сигналами в Telegram или на демо MT5. Доказанного перевеса у встроенных разведчиков нет, начинайте с бумажного счёта.
+
+English: Tested ideas — every full check is saved with its result, and Panda starts from it when you ask about the same idea again (auto-search never sees the list). A market scanner: structure, untaken liquidity, levels and live setups on three timeframes, each with its history after costs. Strategies from the internet: Panda reads published rules, tests them on your data and gives the links. A stricter auto-search: 68 criteria, up to three other markets, correction for the number of attempts; now on the phone too. The Desk: 14 built-in scouts, an optional Strategist (Claude, off by default) with a blind backtest, full costs, a trailing stop, a worst-case day limit and a timed close. The Day Traders office: the New York opening-range breakout on paper by the rules of day-trader-skill (MIT, Jake Schincariol) — a training office, these rules lost money after costs on 2018–2026 history. Fixed: higher-timeframe filters in long tests saw only the last 5,000 bars. The repository is now `ai-trading-lab`; old links redirect. Real accounts are still refused; none of the built-in scouts has a proven edge, so start on paper.
+
 ## 0.2.47
 
-- **Pandich Lab на iPhone.** График, чат с Panda и сигналы открываются на телефоне в домашней сети. Включается в «Настройки» → «iPhone», вход по одноразовому коду, на телефоне добавляется иконка на экран «Домой». Всё считает ваш компьютер: он должен быть включён, а Pandich Lab запущен. По умолчанию доступ выключен. [Как настроить](https://github.com/pandich93/pandich-lab/blob/main/mobile/README.ru.md).
+- **Pandich Lab на iPhone.** График, чат с Panda и сигналы открываются на телефоне в домашней сети. Включается в «Настройки» → «iPhone», вход по одноразовому коду, на телефоне добавляется иконка на экран «Домой». Всё считает ваш компьютер: он должен быть включён, а Pandich Lab запущен. По умолчанию доступ выключен. [Как настроить](https://github.com/pandich93/ai-trading-lab/blob/main/mobile/README.ru.md).
 - **Один график на ПК и телефоне.** Рисунки, индикаторы с настройками и список символов общие: нарисовали линию на телефоне, она сразу на ПК, и наоборот. Уровни, которые отмечает Panda, тоже видны на обоих. Символ и таймфрейм у каждого устройства свои.
 - **Все инструменты рисования на телефоне:** Фибоначчи, линии, каналы, вилы, Ганн, паттерны, позиции, профиль объёма, VWAP. Рисовать можно касаниями или одним движением пальца.
 - **Индикаторы на телефоне:** имя на графике открывает настройки, код, проверки и правку с Panda. Параметры и цвета меняются прямо под графиком.
@@ -14,7 +32,7 @@
 - **Telegram-бот отвечает на `/status`:** что сейчас работает на ПК. Только вам и только в личном чате.
 - Что пока только на ПК: Деск, автопоиск, Replay, мульти-график. Вне дома работает только Telegram. Если ПК выключен, иконка на iPhone покажет ошибку Safari.
 
-English: Pandich Lab on your iPhone — the chart, Panda and signals in your home network (Settings → iPhone, one-time code, off by default; the PC must be on). One chart for both devices: drawings, indicators with their settings and the watchlist sync both ways, including levels marked by Panda; symbol and timeframe stay separate. All drawing tools work with a finger; indicators have settings with live preview, a Pine editor, checks and Panda edits right on the phone; all timeframes, chart types and alerts at a price by a long press. Full validation reports open on the phone, and the Telegram bot answers `/status` to its owner. The Desk, auto-search, Replay and multi-chart stay on the PC. [Setup guide](https://github.com/pandich93/pandich-lab/blob/main/mobile/README.md).
+English: Pandich Lab on your iPhone — the chart, Panda and signals in your home network (Settings → iPhone, one-time code, off by default; the PC must be on). One chart for both devices: drawings, indicators with their settings and the watchlist sync both ways, including levels marked by Panda; symbol and timeframe stay separate. All drawing tools work with a finger; indicators have settings with live preview, a Pine editor, checks and Panda edits right on the phone; all timeframes, chart types and alerts at a price by a long press. Full validation reports open on the phone, and the Telegram bot answers `/status` to its owner. The Desk, auto-search, Replay and multi-chart stay on the PC. [Setup guide](https://github.com/pandich93/ai-trading-lab/blob/main/mobile/README.md).
 
 ## 0.2.46
 

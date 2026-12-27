@@ -16,9 +16,10 @@ const COOKIE = 'ql_m';
 const VIRTUAL = /vethernet|virtualbox|vmware|hyper-v|wsl|docker|br-|veth|loopback|tailscale|zerotier|wireguard|tap|tun/i;
 
 // what a signed-in phone may call on the main server; everything else is 404
-const GET_OK = [/^\/api\/(config|version|klines|stream|quote|quotes|symbols|alerts|journal|library|library\/file|scripts|scripts\/file|shared|research|forward|validate\/defaults|pine\/meta)$/,
+const GET_OK = [/^\/api\/(config|version|klines|stream|quote|quotes|symbols|alerts|journal|library|library\/file|scripts|scripts\/file|shared|research|forward|validate\/defaults|pine\/meta|search|search\/(hints|check))$/,
+  /^\/api\/search\/s[a-z0-9]+(\/(code|report)\/\d+)?$/,
   /^\/api\/(journal|journal\/report|research|forward|validate\/job|repaint\/job)\/[\w-]+$/, /^\/api\/research\/[\w-]+\/report\/[\w-]+$/];
-const POST_OK = [/^\/api\/(run|chat|reset)$/, /^\/api\/alerts\/(save|delete|toggle)$/, /^\/api\/watch\/toggle$/, /^\/api\/(shared|scripts\/save)$/, /^\/api\/(validate|repaint)(\/cancel)?$/, /^\/api\/forward\/(start|[\w-]+\/(stop|resume|telegram|delete))$/];
+const POST_OK = [/^\/api\/(run|chat|reset)$/, /^\/api\/alerts\/(save|delete|toggle)$/, /^\/api\/watch\/toggle$/, /^\/api\/(shared|scripts\/save)$/, /^\/api\/(validate|repaint)(\/cancel)?$/, /^\/api\/search\/(start|s[a-z0-9]+\/(stop|resume|delete))$/, /^\/api\/forward\/(start|[\w-]+\/(stop|resume|telegram|delete))$/];
 export const routeAllowed = (method, p) => (method === 'GET' ? GET_OK : method === 'POST' ? POST_OK : []).some(re => re.test(p));
 
 const ip4 = s => String(s || '').replace(/^::ffff:/i, '');
@@ -69,7 +70,7 @@ const STATIC = {
   '/m/icon-180.png': [M + 'icon-180.png', 'image/png'],
   '/m/icon-512.png': [M + 'icon-512.png', 'image/png'],
   '/sw.js': [M + 'sw.js', 'text/javascript; charset=utf-8'],
-  ...Object.fromEntries(['sync', 'cards', 'inputs', 'drawings', 'validate', 'repaint', 'forward', 'journal'].map(f => [`/${f}.js`, [`public/${f}.js`, 'text/javascript; charset=utf-8']])), // the same files as on the PC
+  ...Object.fromEntries(['sync', 'cards', 'inputs', 'drawings', 'validate', 'repaint', 'forward', 'journal', 'search'].map(f => [`/${f}.js`, [`public/${f}.js`, 'text/javascript; charset=utf-8']])), // the same files as on the PC
   '/i18n.js': ['public/i18n.js', 'text/javascript; charset=utf-8'],
   '/i18n-dict.js': ['public/i18n-dict.js', 'text/javascript; charset=utf-8'],
   '/vendor/lwc.js': ['node_modules/lightweight-charts/dist/lightweight-charts.standalone.production.js', 'text/javascript; charset=utf-8'],
@@ -77,7 +78,7 @@ const STATIC = {
   '/fonts/inter-cyrillic-wght-normal.woff2': ['public/fonts/inter-cyrillic-wght-normal.woff2', 'font/woff2'],
 };
 // drawing tools and reports look like on the PC: the phone takes their rules from the desktop stylesheet
-const SHARED_CSS = /\.(dbtn|dgrp|dsep|dmore|dfly|dprops|dp-|dset|ind-|vd-|rs-|rp-(?!ui|pick|modal)|fw-|xc-|stats?\b|st-chatbtn)|#drawlayer/;
+const SHARED_CSS = /\.(dbtn|dgrp|dsep|dmore|dfly|dprops|dp-|dset|ind-|vd-|rs-|rp-(?!ui|pick|modal)|fw-|xc-|sr-|wt-|modal|stats?\b|st-chatbtn)|#drawlayer/;
 export function sharedCss(css) {
   const out = []; let depth = 0, from = 0;
   css = css.replace(/\/\*[\s\S]*?\*\//g, '');

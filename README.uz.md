@@ -6,12 +6,12 @@
 
 Strategiyani so'z bilan tasvirlang — AI Pine Script® v6 kodini yozadi, uni jonli grafikda chizadi,<br>halol tekshiruv esa unda haqiqiy ustunlik bor-yo'qligini ko'rsatadi. Bepul, ochiq kod, o'z kompyuteringizda.
 
-[![Release](https://img.shields.io/github/v/release/pandich93/pandich-lab?label=download&color=f0b429)](https://github.com/pandich93/pandich-lab/releases/latest)
-[![Stars](https://img.shields.io/github/stars/pandich93/pandich-lab?style=flat&color=f0b429)](https://github.com/pandich93/pandich-lab/stargazers)
+[![Release](https://img.shields.io/github/v/release/pandich93/ai-trading-lab?label=download&color=f0b429)](https://github.com/pandich93/ai-trading-lab/releases/latest)
+[![Stars](https://img.shields.io/github/stars/pandich93/ai-trading-lab?style=flat&color=f0b429)](https://github.com/pandich93/ai-trading-lab/stargazers)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-26a69a)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-555)
 
-### [⬇ Windows uchun yuklab olish](https://github.com/pandich93/pandich-lab/releases/latest/download/PandichLab-Setup.exe) &nbsp;·&nbsp; [⬇ macOS uchun yuklab olish](https://github.com/pandich93/pandich-lab/releases/latest/download/PandichLab-mac.dmg)
+### [⬇ Windows uchun yuklab olish](https://github.com/pandich93/ai-trading-lab/releases/latest/download/PandichLab-Setup.exe) &nbsp;·&nbsp; [⬇ macOS uchun yuklab olish](https://github.com/pandich93/ai-trading-lab/releases/latest/download/PandichLab-mac.dmg)
 
 [English](README.md) · [Русский](README.ru.md) · **O'zbekcha**
 
@@ -33,14 +33,18 @@ Pandich Lab — kompyuteringizda ishlaydigan dastur: chapda bo'limlar paneli, ma
 - **Strategiyani pul tavakkal qilishdan oldin halol tekshiring.** «Eng yaxshi parametrlar» emas, balki parametrlar to'rining barqaror hududi va uning o'rtachasi; urinishlar soniga tuzatish; tanlamadan tashqari walk-forward; Monte-Karlo; brokerning har bir shamdagi spredi. Natija — tushunarli xulosa.
 - **Tadqiqot.** Panda bir nechta g'oyani ketma-ket tekshiradi, natijalar bitta jadvalda.
 - **YouTube videodan strategiya.** Havolani qo'ying. Panda matn va asosiy kadrlarni o'qiydi, qoidalar kartasini yozadi (muallif nima degan, nimani taxmin qilish kerak bo'lgan), strategiyani grafikda chizadi va to'liq tekshiradi.
-- **Desk — pandalar jamoasi.** Strategiya va bozorlar ro'yxatini bering: sakkizta agent-panda har bir signalni ketma-ket tekshiradi (Skaner, Tahlilchi, Kalendar, Yangiliklar, Risk-menejer, G'aznachi, Boshliq, Ijrochi). Savdoni AI emas, qoidalar qiladi. Virtual hisob, Telegram'ga signallar yoki **MT5 demo hisob** — real hisob rad etiladi.
+- **Desk — pandalar jamoasi.** Strategiya va bozorlar ro'yxatini bering: sakkizta agent-panda har bir signalni ketma-ket tekshiradi (Skaner, Tahlilchi, Kalendar, Yangiliklar, Risk-menejer, G'aznachi, Boshliq, Ijrochi). Odatda savdoni AI emas, qoidalar qiladi; Strategni yoqsangiz, Claude signallarni saralaydi yoki savdolarni o'zi tanlaydi (risk chegaralari o'sha). Signallarni 14 ta tayyor skaut ham qidirishi mumkin. Virtual hisob, Telegram'ga signallar yoki **MT5 demo hisob** — real hisob rad etiladi.
 
 ![Desk: hisob raqamlari, sakkiz agent va piksel ofis](docs/img/desk_uz.jpg)
 
-- **iPhone'da o'sha grafik.** Pandich Lab telefonda uy tarmog'ida ochiladi va kompyuterdagi grafik bilan ishlaydi: telefonda chizilgan chiziq darhol kompyuterda ko'rinadi va aksincha. Barcha chizish asboblari, indikator sozlamalari, Pine-muharrir, Panda chati va signallar bor. Hamma hisobni kompyuteringiz bajaradi, u yoqilgan bo'lishi kerak; bulut yoki xosting yo'q. Desk, avto-qidiruv, Replay va multi-grafik faqat kompyuterda.
+- **iPhone'da o'sha grafik.** Pandich Lab telefonda uy tarmog'ida ochiladi va kompyuterdagi grafik bilan ishlaydi: telefonda chizilgan chiziq darhol kompyuterda ko'rinadi va aksincha. Barcha chizish asboblari, indikator sozlamalari, Pine-muharrir, Panda chati va signallar bor. Hamma hisobni kompyuteringiz bajaradi, u yoqilgan bo'lishi kerak; bulut yoki xosting yo'q. Desk, Replay va multi-grafik faqat kompyuterda.
 
 ![iPhone'dagi Pandich Lab: grafikda Fibonachchi darajalari va indikator, indikator menyusi, sozlamalari, Pine-muharrir](docs/img/phone_uz.jpg)
 
+- **Bozor skaneri.** Struktura (BOS / CHoCH), olinmagan likvidlik, darajalar va jonli setaplar uchta taymfreymda, har birining xarajatlardan keyingi tarixi bilan.
+- **Internetdan strategiyalar.** Panda e'lon qilingan qoidalarni topadi, sahifalarni o'qiydi, ma'lumotlaringizda tekshiradi va havolalarni beradi (Sozlamalarda o'chiriladi).
+- **Tekshirilgan g'oyalar.** Har bir to'liq tekshiruv natijasi saqlanadi; o'sha g'oyani yana so'rasangiz, Panda avvalgi natijadan boshlaydi.
+- **«Dey-treyderlar» ofisi.** O'n bitta agent [day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill) ochiq loyihasi qoidalari bo'yicha virtual hisobda savdo qiladi. Bu o'quv ofisi: 2018–2026 tarixida bu qoidalar xarajatlardan keyin zararda.
 - **Backtestdan tashqari tekshiruvlar:** muallif misollari bilan solishtirish, boshqa simvol va taymfreymlarda ko'chiriluvchanlik, qayta chizish (repaint) tekshiruvi, qog'ozda forward-test.
 
 Imkoniyatlar:
@@ -57,7 +61,7 @@ Imkoniyatlar:
 
 ## O'rnatish
 
-1. Faylni yuklab oling: **Windows** — [PandichLab-Setup.exe](https://github.com/pandich93/pandich-lab/releases/latest/download/PandichLab-Setup.exe), **macOS** — [PandichLab-mac.dmg](https://github.com/pandich93/pandich-lab/releases/latest/download/PandichLab-mac.dmg).
+1. Faylni yuklab oling: **Windows** — [PandichLab-Setup.exe](https://github.com/pandich93/ai-trading-lab/releases/latest/download/PandichLab-Setup.exe), **macOS** — [PandichLab-mac.dmg](https://github.com/pandich93/ai-trading-lab/releases/latest/download/PandichLab-mac.dmg).
 2. Ishga tushiring.
    - **Windows** ogohlantirsa: **Подробнее / More info** → **Выполнить в любом случае / Run anyway**.
    - **macOS** bloklasa: System Settings → Privacy & Security → **Open Anyway**.
@@ -67,7 +71,7 @@ Yoki AI-agentingiz bo'lsa, [o'rnatish promptini](docs/AI_INSTALL.md) unga nusxal
 
 ## AI qanday ishlaydi
 
-Panda sizning o'z **Claude** obunangiz (Pro/Max) yoki API kalitingiz orqali, kompyuteringizdagi Claude Code yordamida ishlaydi. Chatdan boshqa hamma narsa — grafiklar, kutubxona, strategiyalarni tekshirish — obunasiz va bepul ishlaydi. Claude strategiya yozadi va yangiliklarni o'qiydi, lekin savdo qarorini qabul qilmaydi. Pulingiz bilan savdo qilinmaydi: Desk faqat virtual hisobda, Telegram signallarida yoki MT5 demo hisobida ishlaydi, real hisobni MetaTrader ko'prigi rad etadi.
+Panda sizning o'z **Claude** obunangiz (Pro/Max) yoki API kalitingiz orqali, kompyuteringizdagi Claude Code yordamida ishlaydi. Chatdan boshqa hamma narsa — grafiklar, kutubxona, strategiyalarni tekshirish — obunasiz va bepul ishlaydi. Claude strategiya yozadi va yangiliklarni o'qiydi, savdo qarorini esa faqat deskda Strategni yoqsangiz va faqat virtual yoki MT5 demo hisobda qabul qiladi. Pulingiz bilan savdo qilinmaydi: Desk faqat virtual hisobda, Telegram signallarida yoki MT5 demo hisobida ishlaydi, real hisobni MetaTrader ko'prigi rad etadi.
 
 ## Interfeys tili
 

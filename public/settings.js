@@ -155,11 +155,26 @@
     const n = ST.notes.app, u = d && (ST.upd || d.update);
     if (u) kv.push(['Обновления', updText(u)]);
     const updBtn = !u ? '' : u.state === 'ready' ? `<button class="st-btn pri" data-upd="install">⬆ Перезапустить и обновить до ${esc(u.version)}</button>`
-      : u.state === 'manual' ? `<a class="st-btn pri" href="https://github.com/pandich93/pandich-lab/releases/latest/download/PandichLab-mac.dmg" target="_blank" rel="noopener">Скачать ${esc(u.version)} ↗</a>` : '';
+      : u.state === 'manual' ? `<a class="st-btn pri" href="https://github.com/pandich93/ai-trading-lab/releases/latest/download/PandichLab-mac.dmg" target="_blank" rel="noopener">Скачать ${esc(u.version)} ↗</a>` : '';
     const L = window.QLI18n, langSel = L ? `<div class="st-lang"><span class="muted">Язык интерфейса</span><select id="stLang">${Object.entries(L.langs).map(([k, n]) => `<option value="${k}" ${k === L.lang ? 'selected' : ''}>${n}</option>`).join('')}</select></div>` : '';
     return `<div class="st-card st-app"><div class="st-row"><b>Приложение</b></div>${langSel}${updBtn ? `<div class="st-acts">${updBtn}</div>` : ''}
       <div class="st-kv">${kv.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>
       ${n ? `<div class="st-note ${n.ok ? 'ok' : 'bad'}">${esc(n.text)}</div>` : ''}${acts}</div>`;
+  }
+
+  // ── internet for Panda: search and reading pages (server: /api/panda/web)
+  function webCard() {
+    const w = ST.health && ST.health.web; if (!w) return '';
+    const s = w.enabled ? 'ok' : 'off', n = ST.notes.web;
+    return `<div class="st-card" data-s="${s}"><div class="st-row"><i class="st-dot" data-s="${s}"></i><b>Интернет для Panda</b><span class="st-badge" data-s="${s}">${w.enabled ? 'включён' : 'выключен'}</span></div>
+      <div class="st-sum">Panda ищет в интернете и читает страницы. В автопоиске и Replay интернет всегда закрыт, чтобы проверка была честной.</div>
+      ${n ? `<div class="st-note bad">${esc(n)}</div>` : ''}
+      <label class="st-check"><input type="checkbox" id="stWeb" ${w.enabled ? 'checked' : ''}> Разрешить поиск в интернете</label></div>`;
+  }
+  async function setWeb(enabled) {
+    ST.notes.web = null;
+    try { ST.health.web = (await req('/api/panda/web', { enabled })).web; } catch (e) { ST.notes.web = e.message; }
+    render();
   }
 
   // ── phone access: off by default, sign-in by a one-time code (server: mobile.mjs)
@@ -214,7 +229,7 @@
     const probs = h.items.filter(i => i.state === 'err' || i.state === 'warn');
     const banner = !probs.length ? '<div class="st-banner" data-s="ok">✓ Всё подключено и работает</div>'
       : `<div class="st-banner" data-s="${h.overall}">${probs.length === 1 ? 'Одна проблема' : `Проблем: ${probs.length}`} — ниже написано, что сделать.</div>`;
-    body.innerHTML = banner + `<div class="st-grid">${h.items.map(card).join('')}${mobileCard()}</div>` + appCard() + `<div class="st-when muted">Проверено ${new Date(h.t).toLocaleTimeString()}</div>`;
+    body.innerHTML = banner + `<div class="st-grid">${h.items.map(card).join('')}${webCard()}${mobileCard()}</div>` + appCard() + `<div class="st-when muted">Проверено ${new Date(h.t).toLocaleTimeString()}</div>`;
     bind();
   }
   function bind() {
@@ -230,6 +245,7 @@
     const ks = $('stKeySave'); if (ks) ks.onclick = () => { const v = $('stKey').value.trim(); if (!v) { $('stKey').focus(); return; } saveAuth({ mode: 'apikey', key: v }, 'Ключ сохранён. Нажмите «Проверить Panda».'); };
     const kd = $('stKeyDel'); if (kd) kd.onclick = () => saveAuth({ mode: 'apikey', clearKey: true }, 'Сохранённый ключ удалён.');
     const ki = $('stKey'); if (ki) ki.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ks.click(); } };
+    const wb = $('stWeb'); if (wb) wb.onchange = () => setWeb(wb.checked);
     const sl = $('stLang'); if (sl) sl.onchange = () => window.QLI18n.setLang(sl.value);
     const au = $('stAuto'); if (au) au.onchange = async () => { ST.desk.autostart = await D.setAutostart(au.checked); };
   }
@@ -274,7 +290,7 @@
 
   // ── "Report a problem": opens a prefilled GitHub issue (the user reviews and submits it; nothing is sent by us).
   // The status part of the diagnostics goes into the issue text; the full report (with log) is copied to the clipboard.
-  const ISSUES = 'https://github.com/pandich93/pandich-lab/issues/new';
+  const ISSUES = 'https://github.com/pandich93/ai-trading-lab/issues/new';
   async function reportIssue() {
     const b = $('stIssue'), t = s => (window.QLI18n ? window.QLI18n.t(s) : s);
     b.disabled = true;

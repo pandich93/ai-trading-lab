@@ -6,7 +6,14 @@ echo "ARGS: $*" >> "${FAKE_LOG:-/dev/null}"
 N=$(echo "$BRIEF" | grep -o 'attempt [0-9]* of' | head -1 | grep -o '[0-9]*')
 mk() { printf '//@version=6\nstrategy("%s", overlay = true, initial_capital = 10000, default_qty_type = strategy.percent_of_equity, default_qty_value = 10)\nf = input.int(%s, "Fast")\ns = input.int(%s, "Slow")\nif ta.crossover(ta.ema(close, f), ta.ema(close, s))\n    strategy.entry("L", strategy.long)\nif ta.crossunder(ta.ema(close, f), ta.ema(close, s))\n    strategy.close("L")\n' "$1" "$2" "$3" > "work/$4.pine"; }
 tpsl() { printf '//@version=6\nstrategy("%s", overlay = true, initial_capital = 10000, default_qty_type = strategy.percent_of_equity, default_qty_value = 10)\ntp = input.float(%s, "TP ATR")\nsl = input.float(%s, "SL ATR")\na = ta.atr(14)\nif ta.crossover(ta.ema(close, 5), ta.ema(close, 20)) and strategy.position_size == 0\n    strategy.entry("L", strategy.long)\nif strategy.position_size > 0\n    strategy.exit("X", "L", limit = strategy.position_avg_price + tp * a, stop = strategy.position_avg_price - sl * a)\n' "$1" "$2" "$3" > "work/$4.pine"; }
-if echo "$BRIEF" | grep -q 'MODE: VARIATIONS'; then
+# random mode: long / short by a hash of the bar number. Planted-edge mode: 8 random ones, then a strategy that follows the slow cycle of the MOCK prices.
+flip() { printf '//@version=6\nstrategy("%s", overlay = true, initial_capital = 10000, default_qty_type = strategy.percent_of_equity, default_qty_value = 10)\nn = input.int(%s, "Length")\nup = %s\nif up and strategy.position_size <= 0\n    strategy.entry("L", strategy.long)\nif not up and strategy.position_size >= 0\n    strategy.entry("S", strategy.short)\n' "$1" "$2" "$3" > "work/$4.pine"; }
+if echo "$BRIEF" | grep -qE 'Task: (random entries|planted edge)'; then
+  OUT=$( {
+    for k in 0 1 2; do i=$((N + k)); if [ $i -ge 9 ] && echo "$BRIEF" | grep -q 'planted edge'; then flip "Edge: follows the cycle $i" 40 'ta.change(ta.ema(close, n)) > 0' "E$i"; echo "== edge"; node ql.mjs attempt "work/E$i.pine" "slope of a slow EMA"; exit; fi
+      flip "Random: v$i" $((20 + i)) "math.floor(bar_index / n) * $((7919 + 104 * i)) % 97 < 48" "R$i"; echo "== random $i"; node ql.mjs attempt "work/R$i.pine" "a hash of the bar number"; done
+  } 2>&1 )
+elif echo "$BRIEF" | grep -q 'MODE: VARIATIONS'; then
   BF=$(echo "$BRIEF" | grep -o 'work/base_[a-z0-9]*\.pine' | head -1)
   OUT=$( {
     echo "== base"; [ -f "$BF" ] && head -2 "$BF" | tail -1 || echo "NO BASE FILE $BF"

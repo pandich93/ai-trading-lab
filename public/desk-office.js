@@ -4,12 +4,13 @@
 // Everything is drawn in code on a 480×270 canvas scaled up without smoothing; texts are DOM over the canvas (translatable, crisp).
 (() => {
   const W = 480, H = 270, AISLE = 200;
-  const AGENTS = ['news', 'calendar', 'scanner', 'analyst', 'risk', 'treasurer', 'executor', 'chief'];
-  const NAMES = { news: 'Новостник', calendar: 'Календарь', scanner: 'Сканер', analyst: 'Аналитик', risk: 'Риск-менеджер', treasurer: 'Казначей', executor: 'Исполнитель', chief: 'Шеф' };
+  const AGENTS = ['news', 'calendar', 'scanner', 'analyst', 'risk', 'treasurer', 'executor', 'chief', 'strategist'];
+  const NAMES = { news: 'Новостник', calendar: 'Календарь', scanner: 'Сканер', analyst: 'Аналитик', risk: 'Риск-менеджер', treasurer: 'Казначей', executor: 'Исполнитель', chief: 'Шеф', strategist: 'Стратег' };
   const DX = [22, 134, 246, 358], ROWY = [148, 232], DW = 84;
   const POS = {}; AGENTS.forEach((a, i) => { POS[a] = { x: DX[i % 4], y: ROWY[i < 4 ? 0 : 1], row: i < 4 ? 0 : 1 }; });
-  const ACC = { news: '#ff7043', calendar: '#64b5f6', scanner: '#26a69a', analyst: '#9575cd', risk: '#fbc02d', treasurer: '#66bb6a', executor: '#ef5350', chief: '#ffd54f' };
-  const SHIRT = { news: '#d9633a', calendar: '#4a86cf', scanner: '#1d8c81', analyst: '#6a4bb5', risk: '#c4941b', treasurer: '#2f8a3a', executor: '#c24040', chief: '#39464f' };
+  POS.strategist = { x: 362, y: 96, row: -1, stand: true }; // the Strategist (Claude) stands at the flip chart by the wall screen; seatX = 386
+  const ACC = { news: '#ff7043', calendar: '#64b5f6', scanner: '#26a69a', analyst: '#9575cd', risk: '#fbc02d', treasurer: '#66bb6a', executor: '#ef5350', chief: '#ffd54f', strategist: '#4dd0e1' };
+  const SHIRT = { news: '#d9633a', calendar: '#4a86cf', scanner: '#1d8c81', analyst: '#6a4bb5', risk: '#c4941b', treasurer: '#2f8a3a', executor: '#c24040', chief: '#39464f', strategist: '#00838f' };
   const K = '#1b1b21', WH = '#f3f2ec', SH = '#d5d3cb', NO = '#2c2c33', PK = '#f2a7b5';
   const mkRnd = seed => { let s = seed; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); };
   let rnd = mkRnd(7);
@@ -25,37 +26,59 @@
   function drawScene(g) {
     const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x | 0, y | 0, w | 0, h | 0); };
     rnd = mkRnd(7);
-    px(0, 0, W, 100, '#22303b');
-    for (let x = 0; x < W; x += 24) px(x, 0, 1, 100, '#273642');
-    px(0, 96, W, 4, '#161f27'); px(0, 95, W, 1, '#2e3e4b');
-    // floor
-    px(0, 100, W, H - 100, '#6a523f');
-    for (let y = 100; y < H; y += 8) { px(0, y, W, 1, '#5a4434'); for (let x = (y * 13) % 41; x < W; x += 41 + ((y * 7) % 13)) px(x, y + 1, 1, 7, '#5d4736'); }
-    for (let i = 0; i < 120; i++) px(rnd() * W, 102 + rnd() * (H - 104), 2, 1, '#735a46');
-    // the aisle runner between the two rows: this is where the pandas walk
-    px(0, 178, W, 26, '#2c5753'); px(0, 180, W, 22, '#33625d');
-    for (let x = 4; x < W; x += 8) { px(x, 180, 4, 1, '#3f7570'); px(x, 201, 4, 1, '#3f7570'); }
-    // window
+    // wall: dark panels, a ceiling light strip, a neon line at the floor
+    px(0, 0, W, 100, '#181a28');
+    for (let x = 0; x < W; x += 40) { px(x, 6, 1, 86, '#20233a'); px(x + 1, 6, 1, 86, '#141622'); }
+    px(0, 0, W, 6, '#10111b'); for (let x = 20; x < W; x += 60) { px(x, 4, 28, 2, '#f4e6c0'); px(x - 4, 6, 36, 1, 'rgba(244,230,192,.12)'); }
+    px(0, 84, W, 10, '#141623');
+    px(0, 94, W, 1, '#e6b450'); px(0, 93, W, 1, 'rgba(230,180,80,.35)'); px(0, 95, W, 2, 'rgba(230,180,80,.18)'); px(0, 97, W, 3, '#0f1019');
+    // window: the city outside
     const [top, bot, night] = skyColors();
-    px(14, 12, 84, 68, '#76838f'); px(16, 14, 80, 64, top);
-    for (let j = 0; j < 30; j++) px(16, 48 + j, 80, 1, j % 2 ? bot : top);
-    if (night) for (let i = 0; i < 18; i++) px(17 + rnd() * 78, 15 + rnd() * 26, 1, 1, '#e8f0ff');
-    for (const [x, y] of [[18, 54], [26, 42], [36, 58], [44, 36], [54, 50], [64, 44], [74, 56], [82, 40], [90, 52]]) { px(x, y, 7, 78 - y, night ? '#13243d' : '#5d6f86'); if (night) for (let k = y + 3; k < 76; k += 4) px(x + 3, k, 1, 1, '#ffd36b'); }
-    px(55, 14, 2, 64, '#76838f'); px(16, 45, 80, 2, '#76838f'); px(12, 80, 88, 3, '#8d9aa6');
-    // the wall screen (market chart drawn live)
-    px(124, 6, 248, 86, '#3a4652'); px(126, 8, 244, 82, '#0b1014'); px(244, 92, 8, 4, '#2b343d');
+    px(12, 10, 88, 72, '#0d0e16'); px(14, 12, 84, 68, top);
+    for (let j = 0; j < 34; j++) px(14, 46 + j, 84, 1, j % 2 ? bot : top);
+    if (night) { for (let i = 0; i < 22; i++) px(15 + rnd() * 82, 13 + rnd() * 26, 1, 1, '#e8f0ff'); px(80, 18, 6, 6, '#f4f1de'); px(82, 18, 4, 2, '#0c1a33'); }
+    for (const [x, y, w] of [[14, 50, 8], [22, 38, 9], [31, 56, 7], [38, 30, 10], [48, 46, 8], [56, 40, 9], [65, 54, 7], [72, 34, 9], [81, 48, 8], [89, 42, 9]]) {
+      px(x, y, w, 80 - y, night ? '#10203a' : '#56677e');
+      for (let k = y + 3; k < 78; k += 4) for (let q = x + 1; q < x + w - 1; q += 3) if (rnd() < (night ? 0.45 : 0.15)) px(q, k, 1, 2, night ? (rnd() < 0.7 ? '#ffd36b' : '#7fd8ff') : '#9fb3c8');
+    }
+    px(55, 12, 2, 68, '#0d0e16'); px(14, 45, 84, 2, '#0d0e16'); px(10, 82, 92, 3, '#262a40');
+    px(14, 12, 84, 1, 'rgba(255,255,255,.08)');
+    // the wall screen (market chart drawn live), with a soft glow
+    px(118, 2, 260, 96, 'rgba(77,208,225,.05)'); px(121, 4, 254, 92, 'rgba(77,208,225,.06)');
+    px(124, 6, 248, 86, '#2a2e44'); px(126, 8, 244, 82, '#0b1014'); px(244, 92, 8, 4, '#20233a');
     // clock
-    px(384, 16, 22, 22, '#cfd8dc'); px(386, 18, 18, 18, '#f5f5f0');
-    // bamboo poster
-    px(418, 10, 50, 66, '#d9cfb0'); px(420, 12, 46, 62, '#efe6c8');
-    for (const bx of [428, 441, 454]) { px(bx, 15, 3, 56, '#5c9e46'); for (let y = 22; y < 70; y += 10) px(bx, y, 3, 1, '#3d7a31'); px(bx + 3, 24 + (bx % 7), 6, 2, '#6fbf55'); px(bx - 6, 40 + (bx % 5), 6, 2, '#6fbf55'); }
-    // water cooler + plants
-    px(104, 62, 12, 12, '#9ad3f0'); px(105, 63, 10, 10, '#bfe6fa'); px(102, 74, 16, 24, '#d8dde2'); px(108, 80, 3, 2, '#5a6570');
-    plant(px, 2, 150); plant(px, 462, 150); plant(px, 462, 236); plant(px, 2, 236);
+    px(384, 16, 22, 22, '#3a3f58'); px(386, 18, 18, 18, '#e9e6dc');
+    // a hanging banner with the panda
+    px(414, 8, 58, 2, '#8a6d2f'); px(416, 10, 54, 58, '#22253a'); px(418, 12, 50, 54, '#2b2f49');
+    for (let i = 0; i < 6; i++) { px(416 + i * 4.5, 68 + i, 54 - i * 9, 1, '#22253a'); }
+    px(418, 12, 50, 1, '#e6b450'); px(418, 64, 50, 1, '#e6b450');
+    { const cx = 443, cy = 38; px(cx - 12, cy - 13, 7, 7, '#111'); px(cx + 5, cy - 13, 7, 7, '#111'); px(cx - 10, cy - 10, 20, 18, '#f3f2ec'); px(cx - 12, cy - 6, 24, 11, '#f3f2ec');
+      px(cx - 8, cy - 4, 6, 6, '#111'); px(cx + 2, cy - 4, 6, 6, '#111'); px(cx - 6, cy - 2, 2, 2, '#fff'); px(cx + 4, cy - 2, 2, 2, '#fff'); px(cx - 2, cy + 3, 4, 2, '#2c2c33'); px(cx - 1, cy + 6, 2, 1, '#e6b450'); }
+    // water cooler
+    px(104, 60, 12, 14, '#6fc3e8'); px(105, 61, 10, 12, '#9ad8f3'); px(102, 74, 16, 22, '#c9ced8'); px(102, 74, 16, 1, '#e3e7ee'); px(108, 80, 3, 2, '#4a5160');
+    // floor: dark carpet tiles, pools of light from the ceiling
+    px(0, 100, W, H - 100, '#1d1f2e');
+    for (let y = 100; y < H; y += 12) px(0, y, W, 1, '#222538');
+    for (let x = 0; x < W; x += 24) px(x, 100, 1, H - 100, '#212436');
+    for (let i = 0; i < 160; i++) px(rnd() * W, 102 + rnd() * (H - 104), 1, 1, '#25283b');
+    for (const lx of [80, 240, 400]) for (let r = 0; r < 4; r++) px(lx - 50 + r * 10, 104 + r * 2, 100 - r * 20, 30 - r * 4, 'rgba(244,230,192,.018)');
+    // the aisle rug between the rows: this is where the pandas walk
+    px(0, 178, W, 26, '#2a2440'); px(0, 180, W, 22, '#332b52');
+    for (let x = 2; x < W; x += 10) { px(x, 181, 5, 1, '#e6b450'); px(x + 5, 200, 5, 1, '#e6b450'); }
+    for (let x = 0; x < W; x += 20) { px(x + 8, 188, 4, 4, '#3f3666'); px(x + 9, 189, 2, 2, '#4dd0e1'); }
+    // corners: plants, the server rack, the risk manager's safe
+    plant(px, 2, 150); plant(px, 462, 150); plant(px, 2, 236);
+    px(452, 206, 26, 60, '#12131d'); px(453, 207, 24, 58, '#1c1e2c');
+    for (let y = 210; y < 262; y += 7) { px(455, y, 20, 5, '#262a3c'); px(456, y + 2, 10, 1, '#0d0e16'); }
+  }
+  // what moves on the background: server lights, the neon breathing
+  function liveScene(px, t) {
+    for (let i = 0, y = 210; y < 262; y += 7, i++) { const on = Math.floor(t / (300 + i * 70) + i) % 3; px(469, y + 1, 2, 1, on ? '#3ddc84' : '#1b4d33'); px(472, y + 1, 2, 1, on === 1 ? '#ffca28' : '#3a3110'); px(469, y + 3, 2, 1, (i + Math.floor(t / 900)) % 4 ? '#4dd0e1' : '#12424a'); }
+    const a = 0.10 + 0.06 * Math.sin(t / 1400); px(0, 95, W, 2, `rgba(230,180,80,${a.toFixed(3)})`);
   }
   function plant(px, x, y) {
-    px(x, y + 16, 14, 12, '#8a5a3c'); px(x - 1, y + 15, 16, 3, '#a06c48');
-    for (const [dx, h] of [[3, 22], [6, 28], [9, 18], [11, 24]]) { px(x + dx, y + 16 - h, 2, h, '#4e9a3e'); for (let k = 4; k < h; k += 6) px(x + dx, y + 16 - h + k, 2, 1, '#3a7a2e'); px(x + dx + 2, y + 18 - h, 4, 2, '#6fbf55'); }
+    px(x, y + 16, 14, 12, '#3a3f58'); px(x - 1, y + 15, 16, 3, '#4a5070'); px(x, y + 27, 14, 1, '#262a40');
+    for (const [dx, h] of [[3, 22], [6, 28], [9, 18], [11, 24]]) { px(x + dx, y + 16 - h, 2, h, '#3f8f3a'); for (let k = 4; k < h; k += 6) px(x + dx, y + 16 - h + k, 2, 1, '#2f6f2b'); px(x + dx + 2, y + 18 - h, 4, 2, '#5fb64f'); px(x + dx - 3, y + 24 - h, 3, 2, '#4ea443'); }
   }
 
   function mount(host) {
@@ -73,16 +96,16 @@
     const tags = {}, bubbles = {};
     for (const a of AGENTS) {
       const p = POS[a];
-      const tag = document.createElement('div'); tag.className = 'dk-tag'; tag.dataset.a = a; tag.style.cssText = pct(p.x + DW / 2, p.y + 22);
+      const tag = document.createElement('div'); tag.className = 'dk-tag'; tag.dataset.a = a; tag.style.cssText = p.stand ? pct(p.x + 24, p.y + 12) : pct(p.x + DW / 2, p.y + 22);
       tag.innerHTML = `<i style="background:${ACC[a]}"></i>${NAMES[a]}`; ov.appendChild(tag); tags[a] = tag;
       tag.onclick = () => host.dispatchEvent(new CustomEvent('dk-agent', { detail: a }));
-      const b = document.createElement('div'); b.className = 'dk-bubble hidden'; b.dataset.noi18n = ''; b.style.cssText = pct(seatX(a), p.y - 30); ov.appendChild(b); bubbles[a] = b;
+      const b = document.createElement('div'); b.className = 'dk-bubble hidden' + (p.stand ? ' dk-bubble-l' : ''); b.dataset.noi18n = ''; b.style.cssText = pct(seatX(a) - (p.stand ? 14 : 0), p.y - 30); ov.appendChild(b); bubbles[a] = b;
     }
     const scrL = document.createElement('div'); scrL.className = 'dk-scr-l'; scrL.style.cssText = pct(129, 9); scrL.dataset.noi18n = ''; ov.appendChild(scrL);
     const scrR = document.createElement('div'); scrR.className = 'dk-scr-r'; scrR.style.cssText = `right:${((W - 367) / W * 100).toFixed(3)}%;top:${(9 / H * 100).toFixed(3)}%`; ov.appendChild(scrR);
     const lvl = {}; for (const k of ['sl', 'tp', 'en']) { const e = document.createElement('div'); e.className = `dk-lvl dk-lvl-${k} hidden`; e.dataset.noi18n = ''; ov.appendChild(e); lvl[k] = e; }
     const hit = document.createElement('div'); hit.className = 'dk-hits'; ov.appendChild(hit);
-    for (const a of AGENTS) { const p = POS[a]; const d = document.createElement('button'); d.className = 'dk-hit'; d.title = NAMES[a]; d.style.cssText = `${pct(p.x, p.y - 30)};width:${(DW / W * 100).toFixed(2)}%;height:${(52 / H * 100).toFixed(2)}%`; d.onclick = () => host.dispatchEvent(new CustomEvent('dk-agent', { detail: a })); hit.appendChild(d); }
+    for (const a of AGENTS) { const p = POS[a]; const d = document.createElement('button'); d.className = 'dk-hit'; d.title = NAMES[a]; d.style.cssText = `${pct(p.x, p.y - (p.stand ? 40 : 30))};width:${(DW / W * 100).toFixed(2)}%;height:${(52 / H * 100).toFixed(2)}%`; d.onclick = () => host.dispatchEvent(new CustomEvent('dk-agent', { detail: a })); hit.appendChild(d); }
 
     // ───────── a panda: head 16×14, body 12×9, legs 4; footY = the pixel row under the feet
     function panda(a, cx, footY, o = {}) {
@@ -115,15 +138,47 @@
       else if (a === 'treasurer') { px(cx - 8, top + 3, 16, 1, '#1b5e20'); px(cx - 7, top + 4, 14, 1, 'rgba(102,187,106,.6)'); }
       else if (a === 'executor') { px(cx - 8, top - 1, 16, 1, '#90a4ae'); px(cx - 10, top + 4, 3, 6, '#90a4ae'); px(cx - 10, top + 10, 5, 1, '#90a4ae'); px(cx - 6, top + 11, 2, 1, ac); }
       else if (a === 'chief') { px(cx - 5, top - 2, 10, 3, ac); px(cx - 5, top - 4, 2, 2, ac); px(cx - 1, top - 4, 2, 2, ac); px(cx + 3, top - 4, 2, 2, ac); px(cx - 1, top - 1, 2, 1, '#e53935'); }
+      else if (a === 'strategist') { px(cx - 7, top - 1, 14, 3, ac); px(cx - 4, top - 3, 9, 2, ac); px(cx + 4, top - 4, 2, 2, '#006064'); if (!o.carry && !o.seated) { px(cx + 8, by - 6, 1, 12, '#8d6e63'); px(cx + 8, by - 7, 1, 1, '#ffd54f'); } }
+    }
+    // the Strategist's corner: a flip chart with its last decision (green ▲ long, red ▼ short, grey — wait)
+    function flipchart(t) {
+      const x = 396, y = 52, s = st.strategist, d = s.mark || null, busy = t < s.workUntil;
+      px(x + 2, y + 34, 2, 12, '#5d4037'); px(x + 14, y + 34, 2, 12, '#5d4037'); px(x - 1, y - 2, 20, 3, '#5d4037');
+      px(x, y, 18, 34, '#fafafa'); px(x, y + 33, 18, 1, '#cfd8dc');
+      for (let i = 0; i < 4; i++) px(x + 2, y + 3 + i * 3, 9 + ((i * 5) % 6), 1, '#b0bec5');
+      if (busy) { const k = Math.floor(t / 250) % 4; for (let i = 0; i < 3; i++) px(x + 4 + i * 4, y + 22, 2, 2, i < k ? '#00838f' : '#cfd8dc'); }
+      else if (d === 'long') { for (let r = 0; r < 6; r++) px(x + 9 - r, y + 18 + r, 1 + 2 * r, 1, '#2e7d32'); px(x + 8, y + 24, 3, 6, '#2e7d32'); }
+      else if (d === 'short') { for (let r = 0; r < 6; r++) px(x + 9 - r, y + 30 - r, 1 + 2 * r, 1, '#c62828'); px(x + 8, y + 18, 3, 6, '#c62828'); }
+      else if (d === 'wait') { px(x + 5, y + 24, 9, 2, '#90a4ae'); }
+    }
+    function standing(a, t) {
+      const p = POS[a], s = st[a], working = t < s.workUntil, cx = seatX(a);
+      const mood = t < s.moodUntil ? s.mood : null;
+      let dy = 0; if (mood === 'happy') dy = -Math.abs(Math.round(Math.sin((t - s.moodAt) / 110) * 4)); else if (!working && ((t + s.phase) % 3200) < 300) dy = 1;
+      const blink = !mood && ((t + s.phase * 3) % 4200) < 140;
+      px(cx - 7, p.y + 3, 14, 2, 'rgba(0,0,0,.25)');
+      panda(a, cx, p.y + 3 + dy, { face: working ? 1 : -1, frame: 0, mood, blink, tear: Math.floor((t - s.moodAt) / 160) % 5, cheer: mood === 'happy' });
+      const ic = t < s.iconUntil ? s.icon : working ? 'work' : null;
+      if (ic) icon(ic, cx - 2, p.y - 32 + dy, t);
     }
     function desk(a, t) {
       const p = POS[a], x = p.x, y = p.y, s = st[a], working = t < s.workUntil;
-      px(x, y, DW, 3, '#c79e7b'); px(x, y + 3, DW, 3, '#b28a69'); px(x, y + 6, DW, 14, '#8b6a51'); px(x, y + 19, DW, 1, '#5e4636'); px(x + 4, y + 9, DW - 8, 1, '#9a785c');
+      // the glow of the screens on the floor
+      px(x + 4, y + 20, DW - 8, 3, 'rgba(77,208,225,.05)');
+      px(x, y, DW, 2, '#4a4f6a'); px(x, y + 2, DW, 3, '#383c53'); px(x, y + 5, DW, 13, '#272a3c'); px(x, y + 18, DW, 2, '#181a27');
+      px(x + 3, y + 8, DW - 6, 1, '#2f3349'); px(x + 3, y + 5, 2, 13, '#202233'); px(x + DW - 5, y + 5, 2, 13, '#202233');
+      px(x + 2, y + 5, DW - 4, 1, ACC[a] + '55');
       if (a === 'chief') { px(x + 6, y + 10, 20, 5, '#d4af37'); px(x + 7, y + 11, 18, 3, '#f1d36b'); }
+      // the second screen: the agent's own colour
+      if (a !== 'chief') { const mx2 = x + 33, my2 = y - 14; px(mx2, my2, 16, 12, '#1a1d29'); px(mx2 + 1, my2 + 1, 14, 10, '#0c1219'); px(mx2 + 7, y - 2, 2, 2, '#1a1d29');
+        for (let i = 0; i < 4; i++) px(mx2 + 2 + i * 3, my2 + 9 - ((i * 3 + 2) % 6), 2, 1 + ((i * 3 + 2) % 6), ACC[a]); px(mx2 + 1, my2 + 1, 14, 1, ACC[a] + '66'); }
+      else { // a desk lamp
+        px(x + 3, y - 3, 9, 3, '#2b2f45'); px(x + 6, y - 14, 2, 11, '#3b405c'); px(x + 2, y - 17, 11, 4, '#e6b450'); px(x + 1, y - 13, 13, 2, 'rgba(255,222,140,.3)'); px(x, y - 11, 15, 9, 'rgba(255,222,140,.08)'); }
       // monitor 28×20
-      const mx = x + 50, my = y - 21; px(mx, my, 28, 20, '#2b3138'); px(mx + 12, y - 1, 4, 2, '#2b3138'); px(mx + 8, y, 12, 1, '#20252b');
+      const mx = x + 50, my = y - 21; px(mx, my, 28, 20, '#1a1d29'); px(mx + 12, y - 1, 4, 2, '#1a1d29'); px(mx + 8, y, 12, 1, '#12141e');
       const state = working ? 'work' : s.state, sx = mx + 2, sy = my + 2, sw = 24, sh = 16, k = Math.floor(t / 180), busy = state === 'work';
-      px(sx, sy, sw, sh, state === 'bad' ? '#3a1416' : state === 'warn' ? '#3a3110' : '#0f1c18');
+      px(sx, sy, sw, sh, state === 'bad' ? '#3a1416' : state === 'warn' ? '#3a3110' : '#0c1219');
+      if (busy) px(mx - 2, my - 2, 32, 1, ACC[a] + '88');
       if (a === 'scanner') { for (let i = 0; i < 8; i++) { const h = 3 + ((i * 5 + (busy ? k : 0)) % 9), up = (i + (busy ? k : 0)) % 3; px(sx + 1 + i * 3, sy + sh - 1 - h, 2, h, up ? '#26a69a' : '#ef5350'); } if (busy) px(sx + (k * 3) % sw, sy, 1, sh, 'rgba(255,255,255,.35)'); }
       else if (a === 'analyst') { for (let i = 0; i < 6; i++) { const h = 3 + ((i * 3 + (busy ? k : 1)) % 10); px(sx + 2 + i * 4, sy + sh - 1 - h, 3, h, i % 2 ? '#b39ddb' : '#7e57c2'); } }
       else if (a === 'news') { for (let i = 0; i < 5; i++) px(sx + 2, sy + 2 + i * 3, 6 + ((i * 5 + (busy ? k : 0)) % 14), 1, i === 0 ? '#ff7043' : '#ffccbc'); }
@@ -149,7 +204,9 @@
         else { px(x + 32, y - 4, 10, 3, c); if (stamp.ok) { px(x + 35, y - 3, 1, 1, '#fff'); px(x + 36, y - 2, 1, 1, '#fff'); px(x + 37, y - 3, 1, 1, '#fff'); px(x + 38, y - 4, 1, 1, '#fff'); } else { px(x + 35, y - 4, 1, 1, '#fff'); px(x + 37, y - 4, 1, 1, '#fff'); px(x + 36, y - 3, 1, 1, '#fff'); px(x + 35, y - 2, 1, 1, '#fff'); px(x + 37, y - 2, 1, 1, '#fff'); } }
       }
     }
-    function chair(a) { const p = POS[a], cx = seatX(a); px(cx - 11, p.y - 26, 22, 26, '#2d3238'); px(cx - 10, p.y - 25, 20, 24, a === 'chief' ? '#6b3b2f' : '#3a414a'); }
+    function chair(a) { const p = POS[a], cx = seatX(a), c = ACC[a];
+      px(cx - 10, p.y - 30, 20, 6, '#14151f'); px(cx - 9, p.y - 29, 18, 4, '#262838'); px(cx - 3, p.y - 29, 6, 4, c);
+      px(cx - 11, p.y - 24, 22, 24, '#14151f'); px(cx - 10, p.y - 23, 20, 22, a === 'chief' ? '#4a2a22' : '#262838'); px(cx - 2, p.y - 23, 4, 22, a === 'chief' ? '#e6b450' : c); px(cx - 13, p.y - 12, 3, 10, '#14151f'); px(cx + 10, p.y - 12, 3, 10, '#14151f'); }
     function icon(state, x, y, t) {
       if (state === 'ok') { for (const [i, j] of [[0, 2], [1, 3], [2, 2], [3, 1], [4, 0]]) px(x + i, y + j, 1, 2, '#66bb6a'); }
       else if (state === 'warn') { px(x + 2, y - 1, 2, 4, '#ffca28'); px(x + 2, y + 4, 2, 2, '#ffca28'); }
@@ -215,6 +272,8 @@
       for (let r = 0; r < 7; r++) px(cx + Math.round(Math.sin(mi) * r), cy - Math.round(Math.cos(mi) * r), 1, 1, '#37474f');
       for (let r = 0; r < 4; r++) px(cx + Math.round(Math.sin(ho) * r), cy - Math.round(Math.cos(ho) * r), 1, 1, '#c62828');
       const row = r => AGENTS.filter(a => POS[a].row === r);
+      liveScene(px, t);
+      flipchart(t); if (!st.strategist.walk) standing('strategist', t);
       for (const a of row(0)) { chair(a); if (!st[a].walk) seated(a, t); } for (const a of row(0)) desk(a, t);
       for (const a of AGENTS.filter(x => st[x].walk).sort((p, q) => POS[p].row - POS[q].row)) walker(a, t);
       for (const a of row(1)) { chair(a); if (!st[a].walk) seated(a, t); } for (const a of row(1)) desk(a, t);
@@ -225,7 +284,7 @@
       }
       for (let i = coins.length - 1; i >= 0; i--) { const c = coins[i], e = (t - c.t0) / 1000; if (e > 2.2) { coins.splice(i, 1); continue; } if (e < 0) continue; const y = c.y + c.vy * e + 160 * e * e; if (y > H) continue; px(c.x + c.vx * e, y, 3, 3, c.c); px(c.x + c.vx * e + 1, y + 1, 1, 1, '#fff8e1'); }
       // a quiet office still lives: now and then somebody takes a sip
-      if (t - lastActivity > 9000 && Math.floor(t / 5000) !== frame._sip) { frame._sip = Math.floor(t / 5000); const a = AGENTS[Math.floor(Math.random() * 8)]; if (!st[a].walk) { st[a].workUntil = t + 900; } }
+      if (t - lastActivity > 9000 && Math.floor(t / 5000) !== frame._sip) { frame._sip = Math.floor(t / 5000); const a = AGENTS[Math.floor(Math.random() * 9)]; if (!st[a].walk) { st[a].workUntil = t + 900; } }
     }
     let raf = 0, alive = true, lastDraw = 0;
     const loop = t => { if (!alive) return; if (t - lastDraw > 66) { frame(t); lastDraw = t; } raf = requestAnimationFrame(loop); };
@@ -245,6 +304,7 @@
       s.state = ev.state; s.workUntil = t + (ev.state === 'work' ? 2200 : 1400);
       if (ev.state !== 'idle' && ev.state !== 'work') { s.icon = ev.state; s.iconUntil = t + 6000; }
       if (a === 'chief' && (ev.kind === 'go' || ev.kind === 'skip')) stamp = { t0: t, ok: ev.kind === 'go' };
+      if (a === 'strategist' && ev.state !== 'work') s.mark = ev.kind === 'setup' ? ev.side : ev.state === 'idle' || ev.state === 'bad' ? 'wait' : s.mark;
       if (!ev.quiet || ev.state === 'work') bubble(a, ev.text);
     }
     // returns how long until the step "lands" on its agent (the paper has to be carried there first)

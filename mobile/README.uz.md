@@ -30,7 +30,7 @@ Telefonda grafik, Panda bilan chat va signallar ko'rinadi. Grafik kompyuter bila
 - **Uzoq bosish** bar narxlarini va **＋** tugmasini ko'rsatadi: shu narxda alert, chiziq yoki Pandaga savol.
 - Chatdagi **＋** grafik surati yoki fotoni biriktiradi.
 - Simvol va taymfreym har bir qurilmada alohida.
-- Desk, avtoqidiruv, Replay va multi-grafik faqat kompyuterda.
+- Desk, Replay va multi-grafik faqat kompyuterda.
 
 ## Xavfsizlik
 

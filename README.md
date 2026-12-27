@@ -6,12 +6,12 @@
 
 Panda (Claude) writes Pine Script® v6 and draws it on a live chart · an honest validator tells you whether the backtest is real or curve-fitted · a team of panda agents paper-trades your strategy.<br>**Free, open source, runs on your own PC.**
 
-[![Release](https://img.shields.io/github/v/release/pandich93/pandich-lab?label=download&color=f0b429)](https://github.com/pandich93/pandich-lab/releases/latest)
-[![Stars](https://img.shields.io/github/stars/pandich93/pandich-lab?style=flat&color=f0b429)](https://github.com/pandich93/pandich-lab/stargazers)
+[![Release](https://img.shields.io/github/v/release/pandich93/ai-trading-lab?label=download&color=f0b429)](https://github.com/pandich93/ai-trading-lab/releases/latest)
+[![Stars](https://img.shields.io/github/stars/pandich93/ai-trading-lab?style=flat&color=f0b429)](https://github.com/pandich93/ai-trading-lab/stargazers)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-26a69a)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-555)
 
-### [⬇ Download for Windows](https://github.com/pandich93/pandich-lab/releases/latest/download/PandichLab-Setup.exe) &nbsp;·&nbsp; [⬇ Download for macOS](https://github.com/pandich93/pandich-lab/releases/latest/download/PandichLab-mac.dmg)
+### [⬇ Download for Windows](https://github.com/pandich93/ai-trading-lab/releases/latest/download/PandichLab-Setup.exe) &nbsp;·&nbsp; [⬇ Download for macOS](https://github.com/pandich93/ai-trading-lab/releases/latest/download/PandichLab-mac.dmg)
 
 **English** · [Русский](README.ru.md) · [O'zbekcha](README.uz.md)
 
@@ -41,7 +41,7 @@ Most "profitable" strategies are curve-fitted. The validator does not pick the b
 
 ### 🐼 Let the Desk trade it — on paper
 
-Give the Desk a strategy and a list of markets. Eight panda agents run every signal through a pipeline: the Scanner finds it, the Analyst compares the market regime with the backtest, the Calendar pauses around high-impact news, the Risk manager and the Treasurer size the position, the Chief decides, the Executor places it. Rules trade, not the AI. Paper account, Telegram signals or an **MT5 demo** account — real accounts are refused.
+Give the Desk a strategy and a list of markets. Eight panda agents run every signal through a pipeline: the Scanner finds it, the Analyst compares the market regime with the backtest, the Calendar pauses around high-impact news, the Risk manager and the Treasurer size the position, the Chief decides, the Executor places it. By default rules trade, not the AI; if you switch the Strategist on, Claude filters the signals or picks the trades itself, inside the same risk limits. Paper account, Telegram signals or an **MT5 demo** account — real accounts are refused.
 
 ![The Desk: account numbers, the eight agents with their latest word, the pixel office with the market on the wall screen](docs/img/desk_en.jpg)
 
@@ -61,7 +61,7 @@ Pandich Lab opens on the phone in your home network and works on the same chart 
 - **Panda:** the full chat, with a chart snapshot or a photo; validation reports open whole.
 - **Signals** of Watch and price alerts. Away from home they come to Telegram, and the bot answers `/status`.
 
-**To turn it on:** Settings → iPhone → Turn on iPhone access, open the address in Safari, add it to the Home Screen and enter the one-time code. It is off by default; the PC must be on. The Desk, auto-search, Replay and multi-chart stay on the PC. [Step-by-step guide](mobile/README.md).
+**To turn it on:** Settings → iPhone → Turn on iPhone access, open the address in Safari, add it to the Home Screen and enter the one-time code. It is off by default; the PC must be on. The Desk, Replay and multi-chart stay on the PC. [Step-by-step guide](mobile/README.md).
 
 ## Why not just ask a chatbot for Pine code?
 
@@ -86,7 +86,7 @@ Windows 10/11 (x64) or macOS 12+. No admin rights needed.
 
 ## Install in 3 steps
 
-1. **Download:** [Windows — PandichLab-Setup.exe](https://github.com/pandich93/pandich-lab/releases/latest/download/PandichLab-Setup.exe) · [macOS — PandichLab-mac.dmg](https://github.com/pandich93/pandich-lab/releases/latest/download/PandichLab-mac.dmg) (Apple Silicon & Intel).
+1. **Download:** [Windows — PandichLab-Setup.exe](https://github.com/pandich93/ai-trading-lab/releases/latest/download/PandichLab-Setup.exe) · [macOS — PandichLab-mac.dmg](https://github.com/pandich93/ai-trading-lab/releases/latest/download/PandichLab-mac.dmg) (Apple Silicon & Intel).
 2. **Run it.** The installers are not code-signed yet:
    - **Windows:** "Windows protected your PC" → **More info** → **Run anyway**.
    - **macOS:** drag *Pandich Lab* into Applications; if macOS blocks it → System Settings → Privacy & Security → **Open Anyway**. The macOS build is newer and less tested than Windows.
@@ -102,7 +102,7 @@ Copy this prompt into your AI coding agent. It downloads the official release, v
 ```text
 Install the open-source desktop app "Pandich Lab" on this computer for me.
 
-Official source (use nothing else): https://github.com/pandich93/pandich-lab
+Official source (use nothing else): https://github.com/pandich93/ai-trading-lab
 Download only from that repository's GitHub Releases.
 
 Rules
@@ -115,7 +115,7 @@ Rules
 Steps
 1. Detect the OS and CPU architecture. Supported: Windows 10/11 x64, macOS 12+ (Apple Silicon or Intel).
    On anything else use the "From source" fallback at the end.
-2. Read https://api.github.com/repos/pandich93/pandich-lab/releases/latest and pick the asset:
+2. Read https://api.github.com/repos/pandich93/ai-trading-lab/releases/latest and pick the asset:
    Windows -> PandichLab-<version>-win-x64.exe ; macOS -> PandichLab-<version>-mac-universal.dmg
    (the same files are also attached as PandichLab-Setup.exe / PandichLab-mac.dmg; prefer the versioned names,
    their checksums are listed in latest.yml / latest-mac.yml)
@@ -147,8 +147,8 @@ Steps
 
 From source (Linux, or if I prefer not to use the installer)
 - Needs Node.js 18+ and git. Then:
-    git clone https://github.com/pandich93/pandich-lab.git
-    cd pandich-lab && npm install && npm start
+    git clone https://github.com/pandich93/ai-trading-lab.git
+    cd ai-trading-lab && npm install && npm start
   Open http://localhost:3777 . The server listens on 127.0.0.1 only; never expose it to a network.
 ```
 
@@ -160,9 +160,13 @@ From source (Linux, or if I prefer not to use the installer)
   - writes and fixes Pine Script v6 and runs it on the chart through [PineTS](https://www.npmjs.com/package/pinets);
   - **strategy from a YouTube video** — reads the transcript and key frames, writes a rule card (what the author said, what had to be assumed), builds the strategy with the author's markup and checks it;
   - **research** — tests several ideas in a row through the same honest check and collects the verdicts;
-  - **auto-search** — writes and rewrites strategies for hours (or variations of your own indicator) while the app scores every attempt on held-out data.
+  - **auto-search** — writes and rewrites strategies for hours (or variations of your own indicator) while the app scores every attempt on held-out data; 68 criteria, up to 3 markets that must pass too, correction for the number of attempts;
+  - **market scanner** — structure (BOS / CHoCH), untaken liquidity, levels and live setups on three timeframes, each with its history after costs;
+  - **strategies from the internet** — finds published rules, reads the pages, tests them on your data and gives the links (can be switched off in Settings);
+  - **tested ideas** — every full check is saved with its result; ask for the same idea again and Panda starts with what it already showed. Auto-search never sees this list, so it cannot peek at held-out data.
 - **Honest validation:** parameter-grid region instead of the best cell, deflated Sharpe with trial counting, anchored walk-forward, CPCV/PBO, Monte Carlo, the broker's per-bar spread and slippage, market regimes per trade (trend/range, volatility, session). Extra checks: the video author's own examples, portability to other symbols and timeframes, repaint check, paper forward test with a post-mortem of every trade.
-- **The Desk:** eight panda agents run your strategy on several markets; regime-aware analyst, news-calendar pause, optional headline mood via Claude, per-trade risk, position and daily limits; paper account, Telegram signals or an MT5 demo account (real accounts are refused by the bridge); a no-code rule builder for strategies.
+- **The Desk:** panda agents run your strategy on several markets, or 14 built-in scouts (liquidity sweep, FVG, order block, London and New York breakouts and others) look for setups; an optional Strategist (Claude) with a blind backtest of its decisions; regime-aware analyst, news-calendar pause, optional headline mood via Claude, per-trade risk, position and daily limits; paper account, Telegram signals or an MT5 demo account (real accounts are refused by the bridge); a no-code rule builder for strategies.
+- **The Day Traders office:** eleven agents play the New York opening-range breakout on a paper account by the rules of the open project [day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill). It is a training office: on 2018–2026 history (gold, three currency pairs, bitcoin; 6,448 trades) these rules lost money after costs.
 - **Chart:**
   - any timeframe, from 1-second bars to custom ones like 22m, 90m, 2D;
   - 10 chart types, log and percent scales, dark and light themes;
@@ -186,7 +190,7 @@ Panda runs on **your own** Claude:
 - **Or** with your own Anthropic API key: **Settings** (the gear at the bottom of the left rail) → Claude card → **Own API key**. The key stays on your computer; usage is billed to your Anthropic account.
 - You choose the sign-in method; the app does not disable any of Claude Code's sign-in methods.
 
-The project ships no credentials; every user brings their own. Claude writes strategies and reads headlines; it never decides a trade.
+The project ships no credentials; every user brings their own. Claude writes strategies and reads headlines. It decides trades only if you switch on the Strategist in a desk, and only on a paper or MT5 demo account.
 
 ## FAQ
 
@@ -231,7 +235,7 @@ Russian, Uzbek (O'zbekcha) and English. Pick it in the first-run wizard or in **
 
 Click the **gear at the bottom of the left rail**. It shows the status of Claude Code (Panda), MetaTrader 5, Binance, the internet and Telegram. Each problem comes with a plain-language fix and one-click actions: test Panda, sign in to Claude, install Claude Code, reconnect MT5, install the Python module. The dot on the gear shows the overall state: green means all good, yellow a warning, red a problem.
 
-Still stuck? Click **Copy diagnostics** and paste the report into an [Issue](https://github.com/pandich93/pandich-lab/issues). The home path, user name, tokens and account number are masked in the report.
+Still stuck? Click **Copy diagnostics** and paste the report into an [Issue](https://github.com/pandich93/ai-trading-lab/issues). The home path, user name, tokens and account number are masked in the report.
 
 ## Security
 

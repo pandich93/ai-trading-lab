@@ -5,6 +5,12 @@ const ACC = {
   A: { server: 'BrokerA-Demo', login: 11111111, off: 7200, syms: [['XAUUSDm', 'Gold', 2000, true], ['EURUSDm', 'Euro', 1.1, true]] },
   B: { server: 'BrokerB-Live', login: 22222222, off: 10800, syms: [['XAUUSD', 'Gold', 3000, true], ['XAUUSD_GB', 'Gold (GB session)', 3000.5, true], ['EURUSD', 'Euro', 1.2, true]] },
 };
+// FAKE_SLOW="XAGUSDm:25000": a symbol outside Market Watch whose first history request blocks the whole bridge, like a terminal that is downloading it
+const SLOW = Object.fromEntries((process.env.FAKE_SLOW || '').split(',').filter(Boolean).map(x => x.split(':')).map(([k, v]) => [k, +v]));
+for (const k of Object.keys(SLOW)) ACC.A.syms.push([k, 'Silver', 40, false]);
+// FAKE_MAX_BARS="all:50000,4h:3000": how much history the broker keeps
+const MAXB = Object.fromEntries((process.env.FAKE_MAX_BARS || '').split(',').filter(Boolean).map(x => x.split(':')).map(([k, v]) => [k, +v]));
+const state = () => { try { return JSON.parse(fs.readFileSync(process.env.FAKE_MT5_STATE, 'utf8')); } catch { return {}; } };
 const acc = () => { try { return ACC[JSON.parse(fs.readFileSync(process.env.FAKE_MT5_STATE, 'utf8')).account] || ACC.A; } catch { return ACC.A; } };
 const TF = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400 };
 const norm = x => String(x).toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -22,7 +28,8 @@ function handle(q) {
     }
     case 'rates': {
       const s = a.syms.find(x => x[0] === q.symbol); if (!s) return err('NOSYM ' + q.symbol);
-      const step = TF[q.tf] || 900, n = Math.min(q.count || 500, 3000), now = Math.floor(Date.now() / 1000 / step) * step;
+      if (SLOW[q.symbol]) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, SLOW[q.symbol]); SLOW[q.symbol] = 0; }
+      const step = TF[q.tf] || 900, n = Math.min(q.count || 500, MAXB[q.tf] || MAXB.all || 3000), now = Math.floor(Date.now() / 1000 / step) * step;
       const r = { t: [], o: [], h: [], l: [], c: [], rv: [], tv: [], sp: [], pt: 0.01, maxbars: 100000 };
       let p = s[2];
       for (let i = n - 1; i >= 0; i--) { const t = now - i * step, d = Math.sin(t / 7919) * s[2] * 0.002; const o = p, c = s[2] + d; r.t.push(t + a.off); r.o.push(o); r.c.push(c); r.h.push(Math.max(o, c) + s[2] * 0.0005); r.l.push(Math.min(o, c) - s[2] * 0.0005); r.rv.push(0); r.tv.push(100); r.sp.push(20); p = c; }
@@ -57,7 +64,18 @@ function handle(q) {
       POS.open.push(pos); if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, `order ${JSON.stringify(q)}\n`);
       return ok({ retcode: 10009, done: true, comment: 'Request executed', deal: ticket + 100000, order: ticket, price, volume: pos.volume, bid: s[2], ask: s[2] + 0.2, request_price: price, position: pos });
     }
-    case 'positions': return ok(POS.open.filter(p => !q.magic || p.magic === q.magic));
+    case 'positions': { // FAKE_MT5_STATE {"px": {"XAUUSDm": 2003}} moves the Bid, so the desk's trailing can be seen
+      const px = state().px || {};
+      for (const p of POS.open) if (px[p.symbol]) p.price_current = p.side === 'buy' ? px[p.symbol] : px[p.symbol] + 0.2;
+      return ok(POS.open.filter(p => !q.magic || p.magic === q.magic));
+    }
+    case 'modify': {
+      if (!a.server.endsWith('-Demo')) return err('NOTDEMO refused');
+      const p = POS.open.find(x => x.ticket === q.ticket); if (!p) return err('NOPOS position ' + q.ticket + ' is not open');
+      if (q.magic && p.magic !== q.magic) return err('FOREIGN position');
+      p.sl = +(+q.sl).toFixed(2); p.tp = +(+(q.tp || 0)).toFixed(2); if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, `modify ${JSON.stringify(q)}\n`);
+      return ok({ retcode: 10009, done: true, comment: 'Request executed', sl: p.sl, tp: p.tp });
+    }
     case 'close': {
       if (!a.server.endsWith('-Demo')) return err('NOTDEMO refused');
       const i = POS.open.findIndex(p => p.ticket === q.ticket); if (i < 0) return err('NOPOS position ' + q.ticket + ' is not open');

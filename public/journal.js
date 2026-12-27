@@ -22,6 +22,32 @@
     };
     return el;
   }
+  // what Panda searched for and read on the internet in one turn (live event and stored one have the same shape)
+  function webCard(e) {
+    const el = document.createElement('div'), pages = (e.pages || []).filter(p => /^https?:\/\//i.test(p.url)), read = pages.filter(p => p.ok), bad = pages.filter(p => !p.ok);
+    const link = p => { let h = p.url; try { const u = new URL(p.url); h = u.hostname.replace(/^www\./, '') + (u.pathname.length > 1 ? u.pathname : ''); } catch { /* as is */ } return `<div class="vd-cl" data-noi18n><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(h.length > 70 ? h.slice(0, 69) + '…' : h)}</a></div>`; };
+    el.className = 'vd-card web-card';
+    el.innerHTML = `<details><summary><span>Интернет</span>: <span>прочитано страниц</span> <b data-noi18n>${read.length}</b>, <span>запросов</span> <b data-noi18n>${(e.queries || []).length}</b></summary>
+      ${(e.queries || []).map(q => `<div class="vd-cl" data-noi18n>«${esc(q)}»</div>`).join('')}${read.map(link).join('')}
+      ${bad.length ? `<div class="vd-cl">Не открылись:</div>${bad.map(link).join('')}` : ''}</details>`;
+    return el;
+  }
+  // the scanner's answer: structure per timeframe and the live setups (one market, or a list of markets)
+  function scanCard(e) {
+    const el = document.createElement('div'), sc = e.scan || e, list = sc.list || [sc], num = v => (Number.isFinite(v) ? String(+Number(v).toPrecision(8)) : '—');
+    const TR = { up: '▲', down: '▼', none: '·' }, ZONE = { premium: 'премиум', discount: 'дисконт', equilibrium: 'середина' }, FAM = { liq: 'Ликвидность', smc: 'SMC', snr: 'SNR', session: 'Сессии', other: 'Прочее', fu: 'FU' };
+    const market = m => {
+      const fr = (m.frames || []).filter(f => !f.missing), rows = fr.flatMap(f => (f.setups || []).map(s => ({ ...s, tf: f.tf })));
+      const head = fr.map(f => `<span class="sc-tf ${f.trend}"><b data-noi18n>${esc(f.tf)} ${TR[f.trend] || '·'}</b>${f.event ? ` <span data-noi18n>${esc(f.event.type)}</span>` : ''}${f.zone ? ` · <span>${ZONE[f.zone]}</span> <span data-noi18n>${Math.round(f.pos * 100)}%</span>` : ''}</span>`).join('');
+      const hist = h => !h ? '<span class="muted">не считалась</span>' : `<span data-noi18n>${h.n} · ${h.avgR > 0 ? '+' : ''}${Number(h.avgR).toFixed(2)}R</span> <span class="${h.proven ? 'sc-ok' : 'sc-no'}">${h.n < 30 ? 'мало сделок' : h.proven ? 'плюс на истории' : 'перевес не доказан'}</span>`;
+      const px = rows.length ? Math.max(...rows.map(s => Math.abs(s.entry))) : 1, dg = px >= 10000 ? 1 : px >= 100 ? 2 : px >= 10 ? 3 : 5, p = v => (Number.isFinite(v) ? Number(v).toFixed(dg) : '—');
+      const tbl = rows.length ? `<div class="sc-list">${rows.map(s => `<div class="sc-row" title="${esc(s.why || '')}"><div class="sc-a"><b data-noi18n>${esc(s.tf)}</b> <b class="${s.side === 'long' ? 'sc-l' : 'sc-s'}" data-noi18n>${s.side === 'long' ? 'LONG' : 'SHORT'}</b> <span data-noi18n>${esc(s.name)}</span>${FAM[s.family] && FAM[s.family] !== s.name ? ` <span class="muted">${FAM[s.family]}</span>` : ''}${s.state === 'new' ? ' <span class="sc-new">новый</span>' : ''}</div><div class="sc-b"><span><span class="muted">Вход</span> <span data-noi18n>${p(s.entry)}</span></span><span><span class="muted">Стоп</span> <span data-noi18n>${p(s.sl)}</span></span><span><span class="muted">Цель</span> <span data-noi18n>${p(s.tp)}</span></span></div><div class="sc-c">${s.fu ? '<span class="muted">Лимит на 50% фитиля</span>: <span class="sc-no">перевес не доказан</span>' : `<span class="muted">История за год</span>: ${hist(s.hist)}`}</div></div>`).join('')}</div>` : '<div class="vd-cl">Сетапов сейчас нет</div>';
+      return `<div class="vd-ct"><span>Сканер</span>: <b data-noi18n>${esc(m.symbol)}</b></div><div class="sc-h">${head}</div>${tbl}`;
+    };
+    el.className = 'vd-card vd-scan scan-card';
+    el.innerHTML = list.map(market).join('<hr class="sc-hr">') + '<div class="vd-cl sc-note">Сетап показывает, где сработало правило. Это не совет входить.</div>';
+    return el;
+  }
   function researchCard(e) {
     const el = document.createElement('div'); el.className = 'vd-card rs-card';
     el.innerHTML = `<div class="vd-ct">🔬 <span>Исследование</span>: <b data-noi18n>${esc(e.goal || '')}</b></div><button class="st-chatbtn">Подробнее</button>`;
@@ -44,6 +70,8 @@
       else if (e.k === 'run') L.push(`> ▶ ${T('запуск на графике')}: ${e.ok ? 'OK' : T('ошибка')} — ${String(e.summary).split('\n')[0]}`, '');
       else if (e.k === 'validation') L.push(`> ✓ ${T('Проверка стратегии')} «${e.title || ''}»: **${e.verdict ? e.verdict.title : ''}**${e.region ? ` · Sharpe ${f(e.region.mean)} ± ${f(e.region.se)} · deflated ${f(e.dsr)} · WF OOS ${f(e.wf)}` : ''}`, '');
       else if (e.k === 'research') L.push(`> 🔬 ${T('Исследование')}: ${e.goal || e.id}`, '');
+      else if (e.k === 'web') L.push(`> 🌐 ${T('Интернет')}:`, ...(e.queries || []).map(q => `> - «${q}»`), ...(e.pages || []).filter(p => p.ok).map(p => `> - <${p.url}>`), '');
+      else if (e.k === 'scan') for (const m of (e.scan.list || [e.scan])) L.push(`> 📡 ${T('Сканер')} ${m.symbol}: ` + ((m.frames || []).filter(f => !f.missing).map(f => `${f.tf} ${f.trend}`).join(', ')), ...(m.frames || []).flatMap(f => (f.setups || []).map(s => `> - ${f.tf} ${s.name} ${s.side.toUpperCase()} ${s.entry} / ${s.sl} / ${s.tp}`)), '');
       else if (e.k === 'error') L.push(`> ⚠ ${e.text}`, '');
       else if (e.k === 'chart') L.push(`> 📈 ${e.symbol} ${e.interval}`, '');
     }
@@ -164,5 +192,5 @@
       };
     });
   }
-  window.QLJournal = { open, validationCard, researchCard, toMarkdown, videos };
+  window.QLJournal = { open, validationCard, researchCard, webCard, scanCard, toMarkdown, videos };
 })();

@@ -1,7 +1,7 @@
 {
   "name": "pandich-lab-desktop",
   "productName": "Pandich Lab",
-  "version": "0.2.47",
+  "version": "0.3.0",
   "description": "Pandich Lab desktop app: chart + Panda AI workbench for Pine Script v6",
   "main": "main.js",
   "author": "pandich",
@@ -47,8 +47,12 @@
           "validate.mjs",
           "repaint.mjs",
           "forward.mjs",
+          "criteria.mjs",
           "search.mjs",
+          "ideas.mjs",
           "desk.mjs",
+          "daytrade.mjs",
+          "dayoffice.mjs",
           "history.mjs",
           "lzma.mjs",
           "mobile.mjs",
@@ -66,6 +70,10 @@
           "agent/system.md",
           "agent/video.md",
           "agent/research.md",
+          "agent/web.md",
+          "agent/scan.md",
+          "agent/fu.md",
+          "scan.mjs",
           "agent/autosearch.md"
         ]
       },
@@ -125,13 +133,13 @@
       {
         "provider": "github",
         "owner": "pandich93",
-        "repo": "pandich-lab",
+        "repo": "ai-trading-lab",
         "releaseType": "release"
       }
     ]
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/pandich93/pandich-lab.git"
+    "url": "https://github.com/pandich93/ai-trading-lab.git"
   }
 }

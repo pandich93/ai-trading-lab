@@ -234,6 +234,41 @@ def handle_desk(i, req, cmd):
         if e:
             return err(i, e)
         return ok(i, result_view(r))
+    if cmd == "modify":  # move the stop / target of one of this desk's positions (TRADE_ACTION_SLTP)
+        ticket, magic = int(req["ticket"]), int(req.get("magic") or 0)
+        ps = mt5.positions_get(ticket=ticket)
+        if not ps:
+            return err(i, "NOPOS position %s is not open" % ticket)
+        p = ps[0]
+        if magic and p.magic != magic:
+            return err(i, "FOREIGN position %s belongs to magic %s, not this desk (%s)" % (ticket, p.magic, magic))
+        s = mt5.symbol_info(p.symbol)
+        mt5.symbol_select(p.symbol, True)
+        t = mt5.symbol_info_tick(p.symbol)
+        if s is None or t is None or not t.bid or not t.ask:
+            return err(i, "NOQUOTE no quote for %s" % p.symbol)
+        d = s.digits
+        sl = round(float(req["sl"]), d) if req.get("sl") else 0.0
+        tp = round(float(req["tp"]), d) if req.get("tp") else 0.0
+        buy_pos = p.type == mt5.POSITION_TYPE_BUY
+        px = t.bid if buy_pos else t.ask  # a buy closes at Bid, a sell at Ask
+        if sl and (sl >= px if buy_pos else sl <= px):
+            return err(i, "BADSTOP stop %s is on the wrong side of the price %s" % (sl, px))
+        mind = (s.trade_stops_level or 0) * s.point
+        if sl and abs(px - sl) <= mind:
+            return err(i, "STOPSLEVEL stop %s is closer than the broker's stops level (%s points) to %s" % (sl, s.trade_stops_level, px))
+        frz = (s.trade_freeze_level or 0) * s.point
+        if frz and ((p.sl and abs(px - p.sl) <= frz) or (p.tp and abs(px - p.tp) <= frz)):
+            return err(i, "FREEZE the price %s is inside the broker's freeze level (%s points) of the current stop/target" % (px, s.trade_freeze_level))
+        if abs(sl - (p.sl or 0.0)) < s.point / 2 and abs(tp - (p.tp or 0.0)) < s.point / 2:
+            return ok(i, {"retcode": RC_DONE, "done": True, "comment": "no change", "sl": p.sl, "tp": p.tp})
+        rq = {"action": mt5.TRADE_ACTION_SLTP, "position": p.ticket, "symbol": p.symbol, "sl": sl, "tp": tp, "magic": p.magic}
+        r = mt5.order_send(rq)
+        if r is None:
+            return err(i, "order_send returned None: %s" % (mt5.last_error(),))
+        out = result_view(r)
+        out["sl"], out["tp"] = sl, tp
+        return ok(i, out)
     return err(i, "unknown cmd %s" % cmd)
 
 
@@ -389,7 +424,7 @@ def handle(req):
             "l": np.round(np.minimum.reduceat(bid, idx), d).tolist(), "c": np.round(bid[last], d).tolist(),
             "n": np.diff(np.r_[idx, len(bid)]).tolist(), "sp": np.round(np.maximum.reduceat(spread, idx), d).tolist(),
         })
-    if cmd in ("trade_info", "positions", "deals", "order", "close"):
+    if cmd in ("trade_info", "positions", "deals", "order", "close", "modify"):
         return handle_desk(i, req, cmd)
     return err(i, "unknown cmd %s" % cmd)
 

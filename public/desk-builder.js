@@ -14,13 +14,18 @@
     bbu: { t: 'Боллинджер верх', p: 1, d: 20 }, bbm: { t: 'Боллинджер середина', p: 1, d: 20 }, bbl: { t: 'Боллинджер низ', p: 1, d: 20 },
     stoch: { t: 'Стохастик %K', p: 1, d: 14, osc: true }, adx: { t: 'ADX', p: 1, d: 14, neutral: true }, vwap: { t: 'VWAP', p: 0 },
     hh: { t: 'Максимум за N баров (до текущего)', p: 1, d: 20 }, ll: { t: 'Минимум за N баров (до текущего)', p: 1, d: 20 },
-    volume: { t: 'Объём', p: 0, neutral: true }, volsma: { t: 'Средний объём', p: 1, d: 20, neutral: true }, num: { t: 'Число', p: 1, d: 50, num: true },
+    volume: { t: 'Объём', p: 0, neutral: true }, volsma: { t: 'Средний объём', p: 1, d: 20, neutral: true },
+    st: { t: 'Supertrend (×3)', p: 1, d: 10 }, psar: { t: 'Parabolic SAR', p: 0 }, kcu: { t: 'Кельтнер верх', p: 1, d: 20 }, kcm: { t: 'Кельтнер середина', p: 1, d: 20 }, kcl: { t: 'Кельтнер низ', p: 1, d: 20 },
+    dip: { t: 'DI+', p: 1, d: 14 }, dim: { t: 'DI−', p: 1, d: 14 }, cci: { t: 'CCI', p: 1, d: 20, zero: true }, wpr: { t: 'Williams %R', p: 1, d: 14, wpr: true }, mfi: { t: 'MFI', p: 1, d: 14, osc: true }, roc: { t: 'ROC, %', p: 1, d: 12, zero: true },
+    tenkan: { t: 'Ишимоку Тенкан', p: 1, d: 9 }, kijun: { t: 'Ишимоку Киджун', p: 1, d: 26 }, cloudt: { t: 'Облако Ишимоку верх', p: 0 }, cloudb: { t: 'Облако Ишимоку низ', p: 0 },
+    hac: { t: 'Хейкен-Аши закрытие', p: 0 }, hao: { t: 'Хейкен-Аши открытие', p: 0 }, body: { t: 'Тело бара (закрытие − открытие)', p: 0, zero: true }, atrx: { t: 'ATR 14 × k', p: 1, d: 1.5, mult: true, neutral: true }, natrx: { t: '−ATR 14 × k', p: 1, d: 1.5, mult: true },
+    num: { t: 'Число', p: 1, d: 50, num: true },
   };
   const OPERATORS = { gt: '>', lt: '<', xa: 'пересекает вверх', xb: 'пересекает вниз', rise: 'растёт N баров', fall: 'падает N баров' };
   const MIRROR_OP = { gt: 'lt', lt: 'gt', xa: 'xb', xb: 'xa', rise: 'fall', fall: 'rise' };
-  const MIRROR_KIND = { bbu: 'bbl', bbl: 'bbu', hh: 'll', ll: 'hh', high: 'low', low: 'high' };
+  const MIRROR_KIND = { bbu: 'bbl', bbl: 'bbu', hh: 'll', ll: 'hh', high: 'low', low: 'high', kcu: 'kcl', kcl: 'kcu', dip: 'dim', dim: 'dip', cloudt: 'cloudb', cloudb: 'cloudt', hac: 'hao', hao: 'hac', atrx: 'natrx', natrx: 'atrx' };
 
-  const ident = o => (o.k === 'num' ? null : `${o.k}${OPS[o.k].p ? '_' + o.n : ''}`);
+  const ident = o => (o.k === 'num' || OPS[o.k].mult ? null : `${o.k}${OPS[o.k].p ? '_' + o.n : ''}`);
   function expr(o, decl) {
     const n = Math.max(1, Math.round(Number(o.n) || OPS[o.k].d || 14));
     const id = ident({ ...o, n });
@@ -40,6 +45,25 @@
       case 'hh': return add(id, `ta.highest(high, ${n})[1]`);
       case 'll': return add(id, `ta.lowest(low, ${n})[1]`);
       case 'volsma': return add(id, `ta.sma(volume, ${n})`);
+      case 'st': add(`[st_${n}, std_${n}]`, `ta.supertrend(3, ${n})`); return `st_${n}`;
+      case 'psar': return add('psar_', 'ta.sar(0.02, 0.02, 0.2)');
+      case 'kcu': case 'kcm': case 'kcl': add(`[kcm_${n}, kcu_${n}, kcl_${n}]`, `ta.kc(close, ${n}, 1.5)`); return `${o.k}_${n}`;
+      case 'dip': case 'dim': add(`[dip_${n}, dim_${n}, adx_${n}]`, `ta.dmi(${n}, ${n})`); return `${o.k}_${n}`;
+      case 'cci': return add(id, `ta.cci(close, ${n})`);
+      case 'wpr': return add(id, `ta.wpr(${n})`);
+      case 'mfi': return add(id, `ta.mfi(hlc3, ${n})`);
+      case 'roc': return add(id, `ta.roc(close, ${n})`);
+      case 'tenkan': case 'kijun': return add(id, `(ta.highest(high, ${n}) + ta.lowest(low, ${n})) / 2`);
+      case 'cloudt': case 'cloudb':
+        add('ich_a', '((ta.highest(high, 9) + ta.lowest(low, 9)) / 2 + (ta.highest(high, 26) + ta.lowest(low, 26)) / 2) / 2');
+        add('ich_b', '(ta.highest(high, 52) + ta.lowest(low, 52)) / 2');
+        return add(o.k + '_', `math.${o.k === 'cloudt' ? 'max' : 'min'}(ich_a[25], ich_b[25])`);
+      case 'hac': case 'hao':
+        add('ha_c', '(open + high + low + close) / 4');
+        add('ha_o', 'RAW:var float ha_o = na\nha_o := na(ha_o[1]) ? (open + close) / 2 : (ha_o[1] + ha_c[1]) / 2');
+        return o.k === 'hac' ? 'ha_c' : 'ha_o';
+      case 'body': return '(close - open)';
+      case 'atrx': case 'natrx': { const k = Math.max(0.1, Number(o.n) || 1.5); return `(${o.k === 'natrx' ? '-' : ''}atr_ * ${k})`; }
     }
     return 'close';
   }
@@ -56,7 +80,8 @@
     const m = o => ({ ...o, k: MIRROR_KIND[o.k] || o.k });
     let b = m(c.b);
     if (c.b.k === 'num' && !['rise', 'fall'].includes(c.op)) {
-      if (OPS[c.a.k] && OPS[c.a.k].osc) b = { ...b, n: 100 - Number(c.b.n) };
+      if (OPS[c.a.k] && OPS[c.a.k].wpr) b = { ...b, n: -100 - Number(c.b.n) };
+      else if (OPS[c.a.k] && OPS[c.a.k].osc) b = { ...b, n: 100 - Number(c.b.n) };
       else if (OPS[c.a.k] && OPS[c.a.k].zero) b = { ...b, n: -Number(c.b.n) };
     }
     return { a: m(c.a), op: MIRROR_OP[c.op], b };
@@ -86,7 +111,7 @@
       `// Собрано в конструкторе правил деска Pandich Lab. Вход — по закрытию бара, исполнение — на открытии следующего; стоп и тейк задаются в момент сигнала.`,
       `strategy("${name}", overlay = true, initial_capital = 10000, default_qty_type = strategy.percent_of_equity, default_qty_value = 10, process_orders_on_close = false)`,
       `atr_ = ta.atr(${atrN})`,
-      ...[...decl.entries()].map(([k, v]) => `${k} = ${v}`),
+      ...[...decl.entries()].map(([k, v]) => (v.startsWith('RAW:') ? v.slice(4) : `${k} = ${v}`)),
       ...lines,
       `longSig = ${lc}`,
       `shortSig = ${sc}`,
@@ -110,9 +135,41 @@
     return out.join('\n') + '\n';
   }
 
+  // ready strategies: classic, published rule sets expressed in the builder's terms — open one and adjust it
+  const C = (a, an, op, b, bn) => ({ a: { k: a, n: an }, op, b: { k: b, n: bn } });
+  const X = (sl, a, tp, b) => ({ sl, slAtr: sl === 'atr' ? a : 1.5, slPct: 0.5, swing: sl === 'swing' ? a : 10, tp, tpR: tp === 'r' ? b : 2, tpAtr: 3, tpPct: 1 });
+  const PRESETS = [
+    { g: 'Тренд', id: 'ema_cross', name: 'Пересечение EMA', d: 'Быстрая EMA пересекает медленную — входим по тренду', long: [C('ema', 9, 'xa', 'ema', 21)], exit: X('atr', 1.5, 'r', 2) },
+    { g: 'Тренд', id: 'golden', name: 'Золотой крест', d: 'Классика: SMA 50 пересекает SMA 200, лонг и шорт', long: [C('sma', 50, 'xa', 'sma', 200)], exit: X('atr', 2, 'r', 3) },
+    { g: 'Тренд', id: 'triple_ema', name: 'Три EMA в ряд', d: 'Вход, только когда EMA 9, 21 и 50 выстроены в одну сторону', long: [C('ema', 9, 'xa', 'ema', 21), C('ema', 21, 'gt', 'ema', 50)], exit: X('atr', 1.5, 'r', 2) },
+    { g: 'Тренд', id: 'supertrend', name: 'Разворот Supertrend', d: 'Цена переходит через линию Supertrend (ATR 10 × 3)', long: [C('close', 0, 'xa', 'st', 10)], exit: X('atr', 2, 'r', 2) },
+    { g: 'Тренд', id: 'adx_ema', name: 'EMA + фильтр ADX', d: 'Пересечение EMA 20/50, только пока ADX говорит о сильном тренде', long: [C('ema', 20, 'xa', 'ema', 50), C('adx', 14, 'gt', 'num', 25)], exit: X('atr', 1.5, 'r', 2) },
+    { g: 'Тренд', id: 'psar', name: 'Parabolic SAR', d: 'Цена пересекает точки SAR — разворот позиции', long: [C('close', 0, 'xa', 'psar', 0)], exit: X('atr', 1.5, 'r', 2) },
+    { g: 'Тренд', id: 'ichimoku', name: 'Пробой облака Ишимоку', d: 'Закрытие над облаком, Тенкан выше Киджуна', long: [C('close', 0, 'xa', 'cloudt', 0), C('tenkan', 9, 'gt', 'kijun', 26)], exit: X('atr', 2, 'r', 2) },
+    { g: 'Тренд', id: 'heikin', name: 'Тренд Хейкен-Аши', d: 'Свеча Хейкен-Аши сменила цвет по направлению EMA 50', long: [C('hac', 0, 'xa', 'hao', 0), C('close', 0, 'gt', 'ema', 50)], exit: X('atr', 1.5, 'r', 2) },
+    { g: 'Тренд', id: 'dmi', name: 'Пересечение DI', d: 'DI+ пересекает DI−, ADX выше 20', long: [C('dip', 14, 'xa', 'dim', 14), C('adx', 14, 'gt', 'num', 20)], exit: X('atr', 1.5, 'r', 2) },
+    { g: 'Пробой', id: 'donchian', name: 'Пробой канала', d: 'Покупает новый максимум 20 баров, продаёт новый минимум', long: [C('close', 0, 'xa', 'hh', 20)], exit: X('swing', 10, 'r', 2) },
+    { g: 'Пробой', id: 'bb_break', name: 'Пробой Боллинджера', d: 'Закрытие за верхней полосой при ADX выше 20', long: [C('close', 0, 'xa', 'bbu', 20), C('adx', 14, 'gt', 'num', 20)], exit: X('atr', 1.5, 'r', 2) },
+    { g: 'Пробой', id: 'keltner', name: 'Пробой Кельтнера', d: 'Закрытие за ATR-каналом вокруг EMA 20', long: [C('close', 0, 'xa', 'kcu', 20)], exit: X('atr', 1.5, 'r', 2) },
+    { g: 'Пробой', id: 'atr_break', name: 'Импульсный бар', d: 'Бар, тело которого больше ATR, по направлению EMA 50', long: [C('body', 0, 'gt', 'atrx', 1), C('close', 0, 'gt', 'ema', 50)], exit: X('swing', 5, 'r', 2) },
+    { g: 'Пробой', id: 'vol_break', name: 'Пробой на объёме', d: 'Новый максимум 20 баров при объёме выше среднего', long: [C('close', 0, 'xa', 'hh', 20), C('volume', 0, 'gt', 'volsma', 20)], exit: X('swing', 10, 'r', 2) },
+    { g: 'Импульс', id: 'macd_cross', name: 'Пересечение MACD', d: 'Линия MACD пересекает сигнальную', long: [C('macd', 0, 'xa', 'macds', 0)], exit: X('atr', 1.5, 'r', 2) },
+    { g: 'Импульс', id: 'macd_zero', name: 'MACD через ноль', d: 'Линия MACD уходит выше нуля', long: [C('macd', 0, 'xa', 'num', 0)], exit: X('atr', 1.5, 'r', 2) },
+    { g: 'Импульс', id: 'rsi50', name: 'RSI через 50 по тренду', d: 'RSI пересекает 50, цена выше EMA 200', long: [C('rsi', 14, 'xa', 'num', 50), C('close', 0, 'gt', 'ema', 200)], exit: X('atr', 1.5, 'r', 2) },
+    { g: 'Импульс', id: 'cci100', name: 'CCI выше 100', d: 'CCI 20 уходит выше +100 — начало импульса', long: [C('cci', 20, 'xa', 'num', 100)], exit: X('atr', 1.5, 'r', 2) },
+    { g: 'Импульс', id: 'roc', name: 'Импульс ROC', d: 'Скорость изменения цены выше нуля, цена над EMA 50', long: [C('roc', 12, 'xa', 'num', 0), C('close', 0, 'gt', 'ema', 50)], exit: X('atr', 1.5, 'r', 2) },
+    { g: 'Возврат к среднему', id: 'rsi_os', name: 'RSI из перепроданности', d: 'RSI выходит из зоны 30 (шорт — из 70)', long: [C('rsi', 14, 'xa', 'num', 30)], exit: X('atr', 1.5, 'r', 1.5) },
+    { g: 'Возврат к среднему', id: 'bb_bounce', name: 'Отбой от Боллинджера', d: 'Цена возвращается внутрь полос снизу', long: [C('close', 0, 'xa', 'bbl', 20)], exit: X('atr', 1.5, 'r', 1.5) },
+    { g: 'Возврат к среднему', id: 'stoch_os', name: 'Стохастик из перепроданности', d: '%K выходит из зоны 20 по тренду EMA 200', long: [C('stoch', 14, 'xa', 'num', 20), C('close', 0, 'gt', 'ema', 200)], exit: X('atr', 1.5, 'r', 1.5) },
+    { g: 'Возврат к среднему', id: 'wpr', name: 'Williams %R', d: '%R выходит из зоны −80', long: [C('wpr', 14, 'xa', 'num', -80)], exit: X('atr', 1.5, 'r', 1.5) },
+    { g: 'Возврат к среднему', id: 'mfi', name: 'MFI из перепроданности', d: 'Денежный поток выходит из зоны 20', long: [C('mfi', 14, 'xa', 'num', 20)], exit: X('atr', 1.5, 'r', 1.5) },
+    { g: 'Объём', id: 'vwap', name: 'Возврат над VWAP', d: 'Цена закрывается над VWAP на объёме выше среднего', long: [C('close', 0, 'xa', 'vwap', 0), C('volume', 0, 'gt', 'volsma', 20)], exit: X('atr', 1.5, 'r', 2) },
+  ];
+  const presetState = p => ({ name: T(p.name), dir: 'both', mirror: true, long: JSON.parse(JSON.stringify(p.long)), short: [], exitLong: [], exitShort: [], exit: { ...p.exit } });
+
   const blank = () => ({ a: { k: 'ema', n: 9 }, op: 'xa', b: { k: 'ema', n: 21 } });
-  function open(onDone) {
-    const st = { name: 'EMA 9/21 + RSI', dir: 'both', mirror: true,
+  function open(onDone, init) {
+    const st = init ? JSON.parse(JSON.stringify(init)) : { name: 'EMA 9/21 + RSI', dir: 'both', mirror: true,
       long: [blank(), { a: { k: 'rsi', n: 14 }, op: 'gt', b: { k: 'num', n: 50 } }], short: [], exitLong: [], exitShort: [],
       exit: { sl: 'atr', slAtr: 1.5, slPct: 0.5, swing: 10, tp: 'r', tpR: 2, tpAtr: 3, tpPct: 1 } };
     const ov = document.createElement('div'); ov.className = 'ind-ov vd-ov dk-ov2';
@@ -120,7 +177,7 @@
     const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(); } };
     const done = () => { document.removeEventListener('keydown', onKey, true); ov.remove(); };
     document.addEventListener('keydown', onKey, true);
-    const opSel = (o, path) => `<select data-p="${path}.k">${Object.entries(OPS).map(([k, v]) => `<option value="${k}" ${k === o.k ? 'selected' : ''}>${esc(T(v.t))}</option>`).join('')}</select>${OPS[o.k].p ? `<input type="number" data-p="${path}.n" value="${o.n}" step="${o.k === 'num' ? 'any' : 1}" data-noi18n>` : ''}`;
+    const opSel = (o, path) => `<select data-p="${path}.k">${Object.entries(OPS).map(([k, v]) => `<option value="${k}" ${k === o.k ? 'selected' : ''}>${esc(T(v.t))}</option>`).join('')}</select>${OPS[o.k].p ? `<input type="number" data-p="${path}.n" value="${o.n}" step="${o.k === 'num' || OPS[o.k].mult ? 'any' : 1}" data-noi18n>` : ''}`;
     const row = (c, g, i) => `<div class="db-row">${opSel(c.a, `${g}.${i}.a`)}<select data-p="${g}.${i}.op">${Object.entries(OPERATORS).map(([k, v]) => `<option value="${k}" ${k === c.op ? 'selected' : ''}>${esc(T(v))}</option>`).join('')}</select>
       ${['rise', 'fall'].includes(c.op) ? `<input type="number" data-p="${g}.${i}.b.n" value="${c.b.n}" step="1" min="1" data-noi18n><span class="muted">${T('баров')}</span>` : opSel(c.b, `${g}.${i}.b`)}<button class="dk-mini" data-rm="${g}.${i}" type="button">✕</button></div>`;
     const groupHtml = (g, title, hint) => `<div class="ind-grp">${title}</div>${hint ? `<p class="vd-hint">${hint}</p>` : ''}<div>${st[g].map((c, i) => row(c, g, i)).join('')}</div><button class="st-btn" data-add="${g}" type="button">＋ Условие</button>`;
@@ -173,10 +230,10 @@
       };
       dlg.querySelector('[data-a="use"]').onclick = () => {
         if (st.dir !== 'short' && !st.long.length) return alert(T('Добавьте хотя бы одно условие входа'));
-        done(); onDone && onDone({ name: st.name, code: generate(st) });
+        done(); onDone && onDone({ name: st.name, code: generate(st), state: JSON.parse(JSON.stringify(st)) });
       };
     }
     draw();
   }
-  window.QLDeskBuilder = { open, generate };
+  window.QLDeskBuilder = { open, generate, PRESETS, presetState };
 })();

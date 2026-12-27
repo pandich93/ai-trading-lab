@@ -21,3 +21,6 @@ desktop/node_modules/
 desktop/dist/
 _public/
 tools/
+mt5_account.json
+*.url
+tests/day/fixtures/

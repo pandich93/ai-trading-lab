@@ -32,7 +32,7 @@ Lost the phone? Settings → iPhone → Disconnect next to it.
 - **A long press** shows the bar's prices and **＋**: an alert, a line or a question to Panda at that price.
 - In the chat **＋** attaches a chart snapshot or a photo.
 - The phone and the PC keep their own symbol and timeframe: one does not switch the other.
-- The Desk, auto-search, Replay and multi-chart stay on the PC.
+- The Desk, Replay and multi-chart stay on the PC.
 
 ## Telegram
 

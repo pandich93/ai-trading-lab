@@ -9,6 +9,7 @@ TRADE_RETCODE_DONE = 10009
 TRADE_RETCODE_DONE_PARTIAL = 10010
 TRADE_RETCODE_INVALID_FILL = 10030
 TRADE_ACTION_DEAL = 1
+TRADE_ACTION_SLTP = 6
 ORDER_TYPE_BUY = 0
 ORDER_TYPE_SELL = 1
 POSITION_TYPE_BUY = 0
@@ -39,11 +40,15 @@ def history_deals_get(**k):
     return (NS(ticket=900, time=1000, type=0, entry=0, price=2400.16, volume=0.1, profit=0.0, commission=-0.5, swap=0.0, fee=0.0, reason=3, magic=777, symbol="XAUUSDm", comment="in"),
             NS(ticket=901, time=2000, type=1, entry=1, price=2410.0, volume=0.1, profit=98.4, commission=-0.5, swap=0.0, fee=0.0, reason=5, magic=777, symbol="XAUUSDm", comment="tp"))
 def order_send(rq):
+    global POS
     SENT.append(dict(rq))
+    if rq["action"] == TRADE_ACTION_SLTP:
+        for p in POS:
+            if p.ticket == rq["position"]: p.sl, p.tp = rq["sl"], rq["tp"]
+        return NS(retcode=10009, comment="Request executed", deal=0, order=0, price=0.0, volume=0.0, bid=TICK.bid, ask=TICK.ask)
     if rq["type_filling"] in REFUSE_FILL:
         return NS(retcode=10030, comment="Unsupported filling mode", deal=0, order=0, price=0.0, volume=0.0, bid=0.0, ask=0.0)
     if "position" in rq:
-        global POS
         POS = [p for p in POS if p.ticket != rq["position"]]
         return NS(retcode=10009, comment="Request executed", deal=501, order=601, price=rq["price"], volume=rq["volume"], bid=TICK.bid, ask=TICK.ask)
     tk = 700 + len(POS)
@@ -86,6 +91,28 @@ r = H({'id': 6, 'cmd': 'positions', 'magic': 777})
 check('positions of this desk only (magic)', r['ok'] and len(r['data']) == 1 and r['data'][0]['ticket'] == 700, str(r['data'])[:100])
 r = H({'id': 7, 'cmd': 'positions', 'magic': 999})
 check('another magic sees nothing', r['ok'] and r['data'] == [], '')
+
+# trailing: move the stop of position 700 (buy at 2400.16, stop 2390); Bid is 2400.0
+n0 = len(mt5.SENT)
+r = H({'id': 30, 'cmd': 'modify', 'ticket': 700, 'magic': 999, 'sl': 2395, 'tp': 2420})
+check('modify: a position of another magic is refused', not r['ok'] and r['error'].startswith('FOREIGN') and len(mt5.SENT) == n0, r.get('error', '')[:70])
+r = H({'id': 31, 'cmd': 'modify', 'ticket': 700, 'magic': 777, 'sl': 2401, 'tp': 2420})
+check('modify: a stop above the Bid of a buy is refused', not r['ok'] and r['error'].startswith('BADSTOP') and len(mt5.SENT) == n0, r.get('error', '')[:70])
+r = H({'id': 32, 'cmd': 'modify', 'ticket': 700, 'magic': 777, 'sl': 2399.97, 'tp': 2420})
+check('modify: a stop inside the stops level is refused before sending', not r['ok'] and r['error'].startswith('STOPSLEVEL') and len(mt5.SENT) == n0, r.get('error', '')[:90])
+r = H({'id': 33, 'cmd': 'modify', 'ticket': 700, 'magic': 777, 'sl': 2395.123456, 'tp': 2420})
+check('modify: TRADE_ACTION_SLTP with position, stop rounded to digits, the position\'s stop moved', r['ok'] and r['data']['done'] and mt5.SENT[-1]['action'] == 6 and mt5.SENT[-1]['position'] == 700 and mt5.SENT[-1]['sl'] == 2395.123 and mt5.POS[0].sl == 2395.123, str(mt5.SENT[-1])[:140])
+n1 = len(mt5.SENT)
+r = H({'id': 34, 'cmd': 'modify', 'ticket': 700, 'magic': 777, 'sl': 2395.123, 'tp': 2420})
+check('modify: the same stop again sends nothing', r['ok'] and r['data']['comment'] == 'no change' and len(mt5.SENT) == n1, '')
+mt5.SYM.trade_freeze_level = 5000
+r = H({'id': 35, 'cmd': 'modify', 'ticket': 700, 'magic': 777, 'sl': 2396, 'tp': 2420})
+check('modify: inside the freeze level → refused', not r['ok'] and r['error'].startswith('FREEZE') and len(mt5.SENT) == n1, r.get('error', '')[:80])
+mt5.SYM.trade_freeze_level = 0
+mt5.ACC.trade_mode = 2
+r = H({'id': 36, 'cmd': 'modify', 'ticket': 700, 'magic': 777, 'sl': 2396, 'tp': 2420})
+check('modify: a real account → NOTDEMO', not r['ok'] and r['error'].startswith('NOTDEMO') and len(mt5.SENT) == n1, r.get('error', '')[:60])
+mt5.ACC.trade_mode = 0
 
 r = H({'id': 8, 'cmd': 'close', 'ticket': 700, 'magic': 999})
 check("a position of another magic is not closed", not r['ok'] and r['error'].startswith('FOREIGN'), r.get('error', '')[:80])

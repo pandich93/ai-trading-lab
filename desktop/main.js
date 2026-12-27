@@ -278,7 +278,7 @@ function setAutostart(on) {
 // Windows: electron-updater (NSIS, works unsigned) — downloads in the background, then "Перезапустить и обновить".
 // macOS: Squirrel.Mac needs an Apple Developer ID signature, so we update ourselves: download the new .dmg from the
 // release, copy the app out of it and swap the bundle after quit (a file fetched by the app gets no quarantine flag).
-const REPO = 'pandich93/pandich-lab';
+const REPO = 'pandich93/ai-trading-lab';
 const UPDATE_EVERY = 3600 * 1000;        // background check every hour…
 const UPDATE_ON_OPEN_GAP = 10 * 60 * 1000; // …and when the window is opened/focused, at most once per 10 min
 const U = { state: 'idle', version: '', percent: 0, error: '', checkedAt: 0, reason: '', mac: null, installing: false };

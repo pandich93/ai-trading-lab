@@ -212,7 +212,7 @@ $('drawBtn').onclick = () => paintTools($('dtools').classList.contains('hidden')
 // what the PC's report windows expect from the page around them
 window.QLApp = { openInputs, S, esc, md, api, chart, candles, EMBED: false, saveScripts, selectScript: id => select(id), setChart: (s, t) => { tab('chart'); return setChart(s, t); }, renderAll,
   barSec: b => (b.length > 1 ? b.at(-1).time - b.at(-2).time : 60), log: () => {},
-  runScript: runOne };
+  runScript: runOne, addStrategy(name, code) { addScript({ name, code }); tab('chart'); runAll(); } };
 window.QLChat = { restore() {}, prefill(text) { tab('panda'); $('prompt').value = text; grow(); } };
 
 const TFS = ['1m', '5m', '15m', '1h', '4h', '1d'];
@@ -341,6 +341,8 @@ function onEvent(ev, target) {
   }
   else if (ev.type === 'watch' && ev.watch) card('Сигнал Watch включён', `${ev.watch.name} · ${ev.watch.symbol} ${ev.watch.interval}`, ['Открыть сигналы', () => tab('sig')]);
   else if (ev.type === 'draw') card('Рисунки на графике', '', ['Показать на графике', () => tab('chart')]);
+  else if (ev.type === 'scan') put(window.QLJournal.scanCard(ev));
+  else if (ev.type === 'web') put(window.QLJournal.webCard(ev));
   else if (ev.type === 'error') add('err', '⚠ ' + esc(ev.text));
   else if (CHECK[ev.type]) checkCard(ev.type, ev.report || ev.test || ev.research || ev.video || {});
 }
@@ -439,13 +441,14 @@ function restore(events) {
   const top = msgs.scrollTop, end = atEnd() || !msgs.children.length; msgs.innerHTML = '';
   for (const e of events) {
     if (e.k === 'user') add('user', esc(e.text)); else if (e.k === 'ai') add('ai', md(e.text)); else if (e.k === 'error') add('err', '⚠ ' + esc(e.text));
-    else if (e.k === 'script' && e.name) scriptCard(e.name, e.file); else if (CHECK[e.k]) checkCard(e.k, e, true);
+    else if (e.k === 'script' && e.name) scriptCard(e.name, e.file); else if (e.k === 'web') put(window.QLJournal.webCard(e)); else if (e.k === 'scan') put(window.QLJournal.scanCard(e)); else if (CHECK[e.k]) checkCard(e.k, e, true);
   }
   msgs.scrollTop = end ? msgs.scrollHeight : top;
 }
 function unread() { if (S.tab !== 'panda' || document.hidden) $('pandaDot').classList.remove('hidden'); }
 function openChat(id) { S.session = id; store.set('session', id); clearTimeout(followT); msgs.innerHTML = ''; setBusy(false); return follow(id); }
 $('newBtn').onclick = () => { S.session = newSession(); store.set('session', S.session); clearTimeout(followT); setBusy(false); hello(); };
+$('srBtn').onclick = () => window.QLSearch.open();
 $('histBtn').onclick = async () => {
   const box = sheet('История чатов', '<div class="empty">загрузка…</div>'), el = box.querySelector('.empty');
   try {

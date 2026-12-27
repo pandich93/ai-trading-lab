@@ -5,6 +5,15 @@ export const COMMANDS = [
   // ── chart ──
   { name: 'context', group: 'Chart', usage: 'context',
     summary: 'what is on the active chart: symbol, TF, last price, ATR, daily stats, swings, indicators, user drawings, Market Profile levels, last 120 bars (UTC). Run it first for any question about "my chart".' },
+  { name: 'scan', group: 'Chart', usage: 'scan [SYMBOL] [tf,tf,tf] [--draw] [--watchlist]',
+    summary: 'the scanner: structure (BOS / CHoCH by closes), premium / discount, untaken liquidity, SNR levels and rule-based setups (liquidity sweep, FVG, order block, level rejection, break-retest, sessions…) with entry, stop, 2R target and each setup\'s one-year history. Run it first for "what do you see", levels, signals, SMC / ICT / SNR questions. See scan.md.',
+    details: `Without arguments: the chart's symbol on its timeframe and the two higher ones. tf list: scan XAUUSDm 5m,15m,1h (≤ 4).
+--draw: puts the picture of the chart's timeframe on the chart (broken level, EQ 50%, liquidity, levels, live setups as long / short boxes) and removes Panda's older drawings. Works only when the chart shows that symbol.
+--watchlist: one line per market of the user's watchlist (≤ 12): structure per timeframe and live setups.
+FU METHOD block: FU / ATT FU / x3 candles, live HCS / Negation with a limit at 50% of the wick, true stop and 2R target, the author's UK-time window; WICK / DOJI rows in the liquidity block. The edge of this method is not proven (fu.md).
+Everything is computed on closed bars: a setup is seen only with the bars up to its own, so a second scan on the same bar gives the same answer.
+States: NEW = fired on the bar that has just closed (the entry is the next bar's open); open = fired earlier, neither stop nor target reached yet.
+History = the same rule on a year of this market and timeframe, after the spread and commissions: n trades, average R, 95% interval. The first scan of a timeframe computes it (up to a minute), then it is kept for a day.` },
   { name: 'bars', group: 'Chart', usage: 'bars <tf> [n] [SYMBOL]',
     summary: 'OHLCV CSV of another timeframe or symbol (n ≤ 500) — multi-timeframe analysis.',
     details: 'tf: 1s,2s,3s,5s,10s,15s,30s,1m,3m,5m,15m,30m,1h,2h,4h,1d,1w,1M. Seconds: MT5 builds them from the terminal\'s ticks (Bid; volume = tick count), Binance has native 1s. Without SYMBOL — the chart\'s symbol. Bar times are UTC.' },
@@ -39,6 +48,7 @@ Verdicts: НЕ ПЕРЕРИСОВЫВАЕТ (does not repaint) / СДЕЛКИ Ч
   { name: 'validate', group: 'Testing', usage: 'validate --file work/validate.json',
     summary: 'honest validation of a strategy() over a parameter grid on the active chart (costs included): verdict, region mean ± SE, deflated Sharpe, walk-forward, CPCV paths + PBO, Monte Carlo. Status: validate-status <id>.',
     details: `JSON: {"file":"work/current.pine","axes":[{"key":"<input title or variable>","range":"from:to:step"} | {"key":"…","values":[…]}],"bars":20000,"costs":{"spread":0.3,"slip":0.05,"commPct":0}}
+Add "rule":"<entry and exit in one line>": the app keeps it with the result in the base of tested ideas.
 1–3 axes, ≤ 400 runs; make the grid wide enough to see the edge of the plateau. bars: default 10 000, max 50 000 — 20 000+ on M15/H1, up to 50 000 on M1–M5 (then ≤ 24 runs).
 costs optional: defaults = broker spread per bar + slippage (MT5), 0.1%/side commission (Binance). Runs on the CHART's symbol/TF — switch with chart first.
 Research ideas: add "idea":"I1". Verdicts: НЕТ ЗНАЧИМОГО ПЕРЕВЕСА (no significant edge) / НУЖНА ПРОВЕРКА (needs a check) / НЕ ОЦЕНИВАЕТСЯ (too few trades) / ФОРВАРД-ТЕСТ НА ДЕМО (forward-test on demo).` },
@@ -71,6 +81,9 @@ Statuses: MATCH (same direction, entry ≤ 0.5 ATR), NEAR (≤ 2 ATR), FAR, OPPO
   { name: 'research-note', group: 'Research', usage: 'research-note <id> <lesson>', summary: 'after an idea\'s validation: what the result says about its mechanism (hypothesis journal, stamped with the trial count).' },
   { name: 'research-summary', group: 'Research', usage: 'research-summary', summary: 'table idea → verdict with the shared trial count and the hypothesis journal.' },
   { name: 'youtube', group: 'Research', usage: 'youtube <link>', summary: 'reads a YouTube video (description, chapters, transcript) and watches it (12–24 key frames) into work/video_<id>.md. See video.md.' },
+  { name: 'ideas', group: 'Research', usage: 'ideas [words]',
+    summary: 'the base of ideas tested before (in and outside the app): rule, market, period, trades, result after costs, status. Run it before testing any entry idea; no words = the whole short list.',
+    details: 'Statuses are computed by the app from the numbers: no edge found / too little data / candidate / passed the held-out part. None of them forbids a new test: it is worth one when the market, timeframe, period or entry logic differs. Every finished validate is added by the app itself.' },
   { name: 'journal', group: 'Research', usage: 'journal [query | YouTube link]',
     summary: 'earlier chats: verdicts, videos, your last advice. Use it when the user refers to an earlier check and as step 0 of video/research.' },
 ];

@@ -789,6 +789,8 @@ const PI = { // panel icons (18×18)
   brainstorm: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 13.5h5M7 16h4M9 2a5 5 0 00-3 9c.6.5 1 1.2 1 2h4c0-.8.4-1.5 1-2a5 5 0 00-3-9z"/></svg>',
   image: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="14" height="12" rx="2"/><circle cx="6.5" cy="7" r="1.3"/><path d="M16 12l-4-4-7 7"/></svg>',
   code: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5L2 9l4 4M12 5l4 4-4 4"/></svg>',
+  scan: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="7"/><circle cx="9" cy="9" r="3.2"/><path d="M9 9l5-5"/></svg>',
+  web: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="7"/><path d="M2 9h14M9 2c2.2 2 3.2 4.4 3.2 7S11.2 14 9 16c-2.2-2-3.2-4.4-3.2-7S6.8 4 9 2z"/></svg>',
   refresh: '<svg viewBox="0 0 18 18" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 9a6 6 0 11-1.8-4.3M15 2.5v3.5h-3.5"/></svg>',
 };
 // ── Panda start screen: task chips + examples (our own set, tuned for gold / crypto traders)
@@ -812,6 +814,11 @@ const TASKS = {
     'Какой тренд на H4, H1 и M15 и совпадают ли они между собой?',
     'Что цена делала за последнюю неделю и где был самый сильный импульс?'],
     ph: ['Например: где ближайшая сильная поддержка?', 'Например: нарисуй зоны, от которых цена отскакивала чаще всего'] },
+  scan: { name: 'Сканер', icon: 'scan', ex: [
+    'Просканируй график: структура, ликвидность, уровни и сигналы. Отметь на графике',
+    'Есть ли сейчас сетапы по SMC и ликвидности на M5, M15 и H1?',
+    'Просканируй весь мой список: где есть сигналы?'],
+    ph: ['Например: просканируй золото по SNR и ликвидности', 'Например: какие сейчас сигналы на M15 и H1?'] },
   build: { name: 'Индикатор', icon: 'indicator', ex: [
     'Отмечай свечи, которые закрываются за пределами вчерашнего диапазона',
     'EMA 20 и EMA 50 — и зелёный фон, пока быстрая выше медленной',
@@ -847,6 +854,11 @@ const TASKS = {
     'Найди стратегию возврата к среднему для внутридневной торговли',
     'Найди стратегию на пробой после сжатия волатильности'],
     ph: ['Опишите, какие стратегии искать — дальше откроется план автопоиска: время, число попыток, критерии', 'Например: трендовые идеи на золоте H1'] },
+  web: { name: 'Из интернета', icon: 'web', ex: [
+    'Найди в интернете 3–5 стратегий для золота на M5–M15, разбери правила и проверь лучшие честно',
+    'Найди описанные стратегии возврата к VWAP и проверь одну на этом графике',
+    'Что пишут про пробой лондонской сессии? Собери правила с источниками и проверь'],
+    ph: ['Опишите, какие стратегии искать: Panda найдёт источники, разберёт правила и проверит на ваших данных', 'Например: стратегии для золота внутри дня'] },
   video: { name: 'Из видео', icon: 'video', prefix: true, ex: [
     'Разбери стратегию из этого видео, сделай индикатор и проверь её честно: ',
     'Сделай индикатор точно как в этом видео: ',
@@ -855,7 +867,7 @@ const TASKS = {
   ideas: { name: 'Идеи', icon: 'brainstorm', ideas: true, ex: [],
     ph: ['Например: какие инструменты помогут торговать золото внутри дня?'] },
 };
-const TASK_ORDER = ['look', 'build', 'test', 'research', 'search', 'video', 'alert', 'code', 'pic', 'ideas'];
+const TASK_ORDER = ['look', 'scan', 'build', 'test', 'research', 'search', 'web', 'video', 'alert', 'code', 'pic', 'ideas'];
 const LEGACY_TASK = { chart: 'look', indicator: 'build', strategy: 'test', fix: 'code', screenshot: 'pic', brainstorm: 'ideas' };
 let curTask = store.get('ql.task', 'build'); if (!TASKS[curTask]) curTask = 'build';
 let ideasOffset = 0, phIdx = 0, examplesOpen = true;
@@ -1228,6 +1240,8 @@ async function send(text, opts = {}) {
         else if (ev.type === 'preview' || ev.type === 'script') await C.applyScript(target, ev.name, ev.code, ev.result);
         else if (ev.type === 'chart') await C.setChart(ev.symbol, ev.interval);
         else if (ev.type === 'video') msgs.insertBefore(videoCard(ev.video), statusEl);
+        else if (ev.type === 'scan') msgs.insertBefore(window.QLJournal.scanCard(ev), statusEl);
+        else if (ev.type === 'web') msgs.insertBefore(window.QLJournal.webCard(ev), statusEl);
         else if (ev.type === 'ytdlp-missing') msgs.insertBefore(ytdlpCard(), statusEl);
         else if (ev.type === 'research' && window.QLValidate) { const c = window.QLValidate.researchCard(ev.research); if (!c.isConnected) msgs.insertBefore(c, statusEl); }
         if (ev.type === 'validation' && ev.report) turnChecks.push({ k: 'validation', verdict: ev.report.verdict });
@@ -1313,6 +1327,8 @@ function restoreChat(events, opts = {}) {
     else if (e.k === 'error') addMsg('err', '⚠ ' + esc(e.text));
     else if (e.k === 'validation' && window.QLJournal) msgs.appendChild(window.QLJournal.validationCard(e));
     else if (e.k === 'research' && window.QLJournal) msgs.appendChild(window.QLJournal.researchCard(e));
+    else if (e.k === 'scan' && window.QLJournal) msgs.appendChild(window.QLJournal.scanCard(e));
+    else if (e.k === 'web' && window.QLJournal) msgs.appendChild(window.QLJournal.webCard(e));
     else if (e.k === 'crosscheck') msgs.appendChild(crosscheckCard(e));
     else if (e.k === 'examples') msgs.appendChild(examplesCard(e));
     else if (e.k === 'stats') {

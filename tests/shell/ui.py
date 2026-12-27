@@ -28,7 +28,7 @@ async def main():
         check('rail on the left, chart in the middle, Panda on the right', nav[0] == 0 and nav[2] == 76 and ws[0] == 76 and chat[0] > ws[0] and chat[0] + chat[2] == 1440, f'{nav} {ws} {chat}')
         check('status bar at the bottom with the clock and data status', bar[1] + bar[3] == 900 and bar[3] == 26 and await pg.evaluate("document.querySelector('.topbar').contains(document.getElementById('dataStatus'))"), str(bar))
         names = await pg.evaluate("[...document.querySelectorAll('#navRail [data-nav]')].map(b => b.dataset.nav)")
-        check('rail sections', names == ['chart', 'desk', 'search', 'forward', 'library', 'journal'] and await pg.evaluate("document.getElementById('navRail').contains(document.getElementById('settingsBtn'))"), str(names))
+        check('rail sections', names == ['chart', 'desk', 'day', 'search', 'forward', 'library', 'ideas', 'journal'] and await pg.evaluate("document.getElementById('navRail').contains(document.getElementById('settingsBtn'))"), str(names))
         fits = await pg.evaluate("(() => { const t = document.querySelector('.toolbar').getBoundingClientRect(); return [...document.querySelectorAll('.toolbar > *')].filter(e => e.offsetParent).every(e => e.getBoundingClientRect().right <= t.right + 1); })()")
         check('header row fits its width', fits)
         # desk as a section
@@ -65,7 +65,7 @@ async def main():
         await pg.click('[data-nav="journal"]'); await pg.wait_for_timeout(1000)
         check('Журнал opens from the rail', await pg.evaluate("!!document.querySelector('.jr-ov, .jr-panel, [class*=jr-]')"))
         # GitHub star: a link in the rail, and one ask after the app has helped twice, never again
-        check('star link in the rail', await pg.evaluate("document.getElementById('starBtn').getAttribute('href')") == 'https://github.com/pandich93/pandich-lab')
+        check('star link in the rail', await pg.evaluate("document.getElementById('starBtn').getAttribute('href')") == 'https://github.com/pandich93/ai-trading-lab')
         await pg.evaluate("localStorage.removeItem('ql.star.asked'); localStorage.removeItem('ql.star.wins'); window.dispatchEvent(new CustomEvent('ql:win', { detail: 'panda' }))"); await pg.wait_for_timeout(200)
         one = await pg.evaluate("!!document.getElementById('starAsk')")
         await pg.evaluate("window.dispatchEvent(new CustomEvent('ql:win', { detail: 'panda' }))"); await pg.wait_for_timeout(200)

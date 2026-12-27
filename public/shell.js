@@ -9,7 +9,7 @@
     dark: { bg: '#0D0F12', text: '#9AA1AC', grid: '#171A20', line: '#262B34' },
     light: { bg: '#FFFFFF', text: '#57606C', grid: '#EEF0F3', line: '#DDE1E7' },
   };
-  const REPO = 'https://github.com/pandich93/pandich-lab';
+  const REPO = 'https://github.com/pandich93/ai-trading-lab';
   const getTheme = () => { try { return localStorage.getItem(KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; } };
   function applyTheme(t) {
     document.documentElement.dataset.theme = t;
@@ -28,10 +28,12 @@
   const ICON = {
     chart: svg('<path d="M3 17V7M8 17V4M13 17v-7M18 17V9"/>'),
     desk: svg('<rect x="3" y="4" width="14" height="9" rx="1.5"/><path d="M7 17h6M10 13v4"/>'),
+    day: svg('<circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>'),
     search: svg('<path d="M8 3h4M9 3v5l-4.5 7.5A1 1 0 005.4 17h9.2a1 1 0 00.9-1.5L11 8V3"/>'),
     forward: svg('<path d="M3 15l5-5 3 3 6-7M13 6h4v4"/>'),
     library: svg('<path d="M4 4v12M8 4v12M12 5l4 11"/>'),
     journal: svg('<path d="M5 3h9a1 1 0 011 1v13l-5.5-3L4 17V4a1 1 0 011-1z"/>'),
+    ideas: svg('<path d="M4 5h8M4 10h5M4 15h5M11.5 13.5l2.2 2.2 4-4.6"/>'),
     sun: svg('<circle cx="10" cy="10" r="3.2"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.8 4.8l1.4 1.4M13.8 13.8l1.4 1.4M4.8 15.2l1.4-1.4M13.8 6.2l1.4-1.4"/>'),
     moon: svg('<path d="M15.5 12A6.5 6.5 0 018 4.5 6.5 6.5 0 1015.5 12z"/>'),
     star: svg('<path d="M10 2.8l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 8.1l5-.7z"/>'),
@@ -45,13 +47,16 @@
     // ── section rail
     const nav = document.createElement('nav'); nav.className = 'navrail'; nav.id = 'navRail'; nav.setAttribute('aria-label', 'Разделы');
     const deskOpen = () => { const p = $('dkPanel'); return !!p && !p.classList.contains('hidden'); };
-    const closeDesk = () => { if (deskOpen() && window.QLDesk) window.QLDesk.close(); };
+    const dayOpen = () => { const p = $('dtPanel'); return !!p && !p.classList.contains('hidden'); };
+    const closeDesk = () => { if (deskOpen() && window.QLDesk) window.QLDesk.close(); if (dayOpen() && window.QLDay) window.QLDay.close(); }; // both full-screen offices
     const items = [
       { id: 'chart', label: 'График', icon: ICON.chart, run: closeDesk },
-      { id: 'desk', label: 'Деск', icon: ICON.desk, run: () => window.QLDesk && window.QLDesk.open(), need: 'QLDesk' },
+      { id: 'desk', label: 'Деск', icon: ICON.desk, run: () => { if (dayOpen() && window.QLDay) window.QLDay.close(); window.QLDesk.open(); }, need: 'QLDesk' },
+      { id: 'day', label: 'Дейтрейд', icon: ICON.day, run: () => window.QLDay.open(), need: 'QLDay' },
       { id: 'search', label: 'Автопоиск', icon: ICON.search, run: () => { closeDesk(); window.QLSearch.open(); }, need: 'QLSearch' },
       { id: 'forward', label: 'Форвард', icon: ICON.forward, run: () => { closeDesk(); window.QLForward.list(); }, need: 'QLForward' },
       { id: 'library', label: 'Библиотека', icon: ICON.library, run: () => { closeDesk(); window.QLLibrary.open(); }, need: 'QLLibrary' },
+      { id: 'ideas', label: 'Идеи', icon: ICON.ideas, run: () => { closeDesk(); window.QLIdeas.open(); }, need: 'QLIdeas' },
       { id: 'journal', label: 'Журнал', icon: ICON.journal, run: () => { closeDesk(); window.QLJournal.open(); }, need: 'QLJournal' },
     ].filter(i => !i.need || window[i.need]);
     nav.innerHTML = `<div class="nav-logo" title="Pandich Lab">${PANDA}</div>` +
@@ -64,9 +69,9 @@
     const gear = $('settingsBtn'); if (gear) nav.appendChild(gear); // keeps its status dot and handlers
     const dot = document.querySelector('#dkBtn .dk-dot'), dn = nav.querySelector('[data-nav="desk"]'); // mirror the "desk is working" dot of the hidden top button
     if (dot && dn) { const m = document.createElement('i'); dn.appendChild(m); const cp = () => { m.className = dot.className; }; cp(); new MutationObserver(cp).observe(dot, { attributes: true, attributeFilter: ['class'] }); }
-    const mark = () => { const d = deskOpen(); nav.querySelector('[data-nav="chart"]').classList.toggle('on', !d); nav.querySelector('[data-nav="desk"]')?.classList.toggle('on', d); };
+    const mark = () => { const d = deskOpen(), y = dayOpen(); nav.querySelector('[data-nav="chart"]').classList.toggle('on', !d && !y); nav.querySelector('[data-nav="desk"]')?.classList.toggle('on', d); nav.querySelector('[data-nav="day"]')?.classList.toggle('on', y); };
     mark();
-    const watchDesk = () => { const p = $('dkPanel'); if (!p) return false; new MutationObserver(mark).observe(p, { attributes: true, attributeFilter: ['class'] }); return true; };
+    const watchDesk = () => { const p = $('dkPanel'); if (!p) return false; for (const x of [p, $('dtPanel')]) if (x) new MutationObserver(mark).observe(x, { attributes: true, attributeFilter: ['class'] }); return true; };
     if (!watchDesk()) { const mo = new MutationObserver(() => { if (watchDesk()) { mo.disconnect(); mark(); } }); mo.observe(document.body, { childList: true }); }
 
     // ── header: timeframe shortcuts

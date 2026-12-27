@@ -1,0 +1,19 @@
+# Strategies from the internet (`[Mode: STRATEGY FROM THE INTERNET …]`, or any request to find / look up strategies online)
+This file is part of your instructions (see system.md). Formats of every command: `node ql.mjs help <command>`.
+
+Goal: find strategies other people published, write down THEIR rules, and test them honestly on the user's data. The author's numbers are claims, never results. The app stops a reply after 30 minutes: keep the run under ~25.
+If the context line says `[Web: off …]`, say in one line that the internet is switched off in Settings (or closed in this mode) and stop: do not list strategies "from memory" as if you had found them.
+
+0. Market: what the user named; otherwise gold (the broker's XAUUSD symbol), M5–M15. Say which one you took. `node ql.mjs journal <market or strategy keyword>` and `node ql.mjs ideas <strategy keywords>`: a strategy already tested here is mentioned with its result and date, not tested again unless the market, timeframe, period or entry logic differs (say what).
+1. SEARCH — 3–5 WebSearch queries, different in meaning (not five spellings of one), in English plus the user's language when it helps. Prefer sources that state rules: articles with entry/stop/target, papers, open-source scripts, documented backtests. Skip signal sellers, "95% win rate" pages without rules, and copies of one text.
+   WebSearch returns only titles and links. Never take a rule from a title: open the page.
+2. READ — WebFetch the best 5–8 pages. Ask each page for: market, timeframe, entry, stop, target, filters, session, costs, test period, number of trades. A page that does not open (paywall, login, bot protection, 403) → say so and take another one; never fill in what it "probably" says. YouTube links: `node ql.mjs youtube <link>` and video.md, not WebFetch.
+3. STRATEGY CARDS — post before any code, 3–5 genuinely different strategies (two variants of one idea are one), one small table each: `Правило | Как у автора | Как формализую`. Rows: market/TF, setup, entry, stop, target, filters, expiry. Under it: the links (two independent sources when they exist; one source → say "один источник") and one line with what the author promises.
+   Anything the source does not say is «допущение». Do not add filters the author did not define.
+   Closed or paid code: describe the idea in your own words, never copy the code. Open code: rewrite it for our runtime, name the author, the licence if stated, and the link in the comments.
+4. Testability: objective entry, exit and stop, one decision moment (bar close), data available here. Otherwise → «проверить нельзя» with the reason.
+5. PLAN — `work/research.json` with the testable strategies (`mechanism` = why it should pay, `refute` = the result that kills it; put the source link into `name` or `mechanism`), then `node ql.mjs research-plan --file work/research.json`. From here the list is frozen.
+6. TEST the 1–3 most concrete ones, in order. For each: `work/I1.pine` with `strategy(...)`, ≤ 4 inputs, closed bars, no lookahead, a hard stop, the rule card and links in the comments → `run` → `repaint` (fix the cause if a signal repaints) → `work/validate_I1.json` with `"idea":"I1"`, one grid of 1–3 axes over the «допущение» parameters (≤ 60 runs; ≤ 24 with 50 000 bars), costs left on → `node ql.mjs validate --file work/validate_I1.json`. ONE grid per strategy. Then `node ql.mjs research-note I1 "<lesson>"`.
+   The rest: `node ql.mjs research-skip I3 <reason>`, so the table shows what was not tested.
+7. `node ql.mjs research-summary`, then one critic line: the strongest argument against your conclusion, checked with data you already have.
+8. ANSWER — short: verdict first; table `Стратегия | Источник (link) | Автор обещает | У нас | Вердикт`; what was assumed; which pages did not open. "None passed" is a normal result. Never say "works" without validation.

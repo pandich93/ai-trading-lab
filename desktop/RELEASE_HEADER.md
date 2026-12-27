@@ -2,10 +2,10 @@
 
 **Pandich Lab** — ИИ-лаборатория для трейдеров, у которых уже есть Claude. Опишите стратегию словами или вставьте ссылку на YouTube: Claude напишет Pine Script® v6, нарисует на живом графике, а честная проверка скажет, есть ли реальный перевес. Бесплатно, открытый код, работает на вашем ПК.
 
-[What it is, screenshots, demo](https://github.com/pandich93/pandich-lab#readme) · [Описание на русском](https://github.com/pandich93/pandich-lab/blob/main/README.ru.md) · [Download for Windows](https://github.com/pandich93/pandich-lab/releases/latest/download/PandichLab-Setup.exe) · [Download for macOS](https://github.com/pandich93/pandich-lab/releases/latest/download/PandichLab-mac.dmg)
+[What it is, screenshots, demo](https://github.com/pandich93/ai-trading-lab#readme) · [Описание на русском](https://github.com/pandich93/ai-trading-lab/blob/main/README.ru.md) · [Download for Windows](https://github.com/pandich93/ai-trading-lab/releases/latest/download/PandichLab-Setup.exe) · [Download for macOS](https://github.com/pandich93/ai-trading-lab/releases/latest/download/PandichLab-mac.dmg)
 
-⭐ Useful? [Star the repo](https://github.com/pandich93/pandich-lab) — that's how other traders find it · Пригодилось? [Поставьте звезду](https://github.com/pandich93/pandich-lab) — так его находят другие трейдеры
+⭐ Useful? [Star the repo](https://github.com/pandich93/ai-trading-lab) — that's how other traders find it · Пригодилось? [Поставьте звезду](https://github.com/pandich93/ai-trading-lab) — так его находят другие трейдеры
 
-Something did not work or is missing? [Tell us](https://github.com/pandich93/pandich-lab/issues/new/choose) · Что-то не получилось или чего-то не хватает? [Напишите](https://github.com/pandich93/pandich-lab/issues/new/choose)
+Something did not work or is missing? [Tell us](https://github.com/pandich93/ai-trading-lab/issues/new/choose) · Что-то не получилось или чего-то не хватает? [Напишите](https://github.com/pandich93/ai-trading-lab/issues/new/choose)
 
 ---

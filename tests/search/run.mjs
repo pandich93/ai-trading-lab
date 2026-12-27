@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Auto-search: node tests/search/run.mjs — unit checks of search.mjs + a full search driven by a stand-in Claude Code (MOCK data).
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { splitBars, evaluate, gates, closeness, holdCriteria, normCriteria, brief, guardFails, gridCells, PRESETS, regimeIndex, byRegime, regimeLine } from '../../search.mjs';
+import { splitBars, evaluate, gates, closeness, holdCriteria, normCriteria, brief, guardFails, gridCells, PRESETS, regimeIndex, byRegime, regimeLine, robust, blockStats, searchPBO, proofStats, finalGates, sharpeToProve, entryOverlap, crossDefaults, crossGates, firstFail } from '../../search.mjs';
+import { buildReport } from '../../validate.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '..', '..');
 const rows = [], check = (name, ok, msg) => { rows.push(!!ok); console.log(`${ok ? '✓' : '✗'} ${name} — ${msg}`); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -29,6 +30,54 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   check('brief: budget, held-out openings, near misses, no held-out numbers', /attempt 3 of 40/.test(B) && /Held-out openings used: 2\/5/.test(B) && /HELD-OUT: FAILED/.test(B) && !/hold\.|holdGates/.test(B), B.split('\n').slice(4, 6).join(' / '));
 }
 
+// ── robustness criteria, held-out thresholds of their own ──
+{
+  const D0 = 19000, days = Array.from({ length: 250 }, (_, i) => D0 + Math.floor(i * 7 / 5)), from = D0 * 86400, to = (days.at(-1) + 1) * 86400;
+  const mk = nets => nets.map((x, i) => ({ et: days[i] * 86400 + 3600, xt: days[i] * 86400 + 7200, size: 1, ep: 100, xp: 100 + x, profit: x + 0.1 }));
+  const ev = nets => evaluate(mk(nets), { from, to, costs: { spread: 0.1 }, days, ann: 252, capital: 10000, need: PRESETS.normal.criteria, bars: days.map(d => ({ openTime: d * 86400000, open: 100, high: 100, low: 100, close: 100 })) }), C = PRESETS.normal.criteria;
+  const steady = ev(Array.from({ length: 240 }, (_, i) => (i % 5 < 3 ? 10 + i % 3 : -9))), lucky = ev(Array.from({ length: 240 }, (_, i) => (i === 120 ? 900 : i % 2 ? 10 : -10.2)));
+  const bad = gates(lucky.val, C).filter(g => !g.ok).map(g => g.k);
+  check('a steady strategy meets the robustness criteria', gates(steady.val, C).every(g => g.ok), gates(steady.val, C).map(g => g.text).join(' | '));
+  check('one lucky trade: PF, trades and net are fine, the robustness criteria reject it', lucky.val.pf > 1.3 && lucky.val.net > 0 && bad.includes('no5') && bad.includes('top1'), `PF ${lucky.val.pf.toFixed(2)}, net ${lucky.val.net.toFixed(0)}; failed: ${bad.join(', ')}`);
+  const thin = ev(Array.from({ length: 240 }, (_, i) => (i % 2 ? 1 : -0.96)));
+  check('a thin edge dies at 1.5× costs', thin.val.net > 0 && thin.val.cost15 < 0, `net ${thin.val.net.toFixed(2)}, at 1.5× ${thin.val.cost15.toFixed(2)}`);
+  const sh = robust(mk([1, 2]).map(t => ({ ...t, net: 1 })), from, from + 20 * 86400, days), g = gates({ ...steady.val, ...sh }, { months: 50, last90: 0, trades: 30 });
+  check('too little history for months / 90 days: skipped and said so, not failed', sh.months === 'na' && g.filter(x => x.na).length === 2 && g.every(x => x.ok), g.map(x => x.text).join(' | '));
+  const h = holdCriteria(C, 0.7, PRESETS.normal.hold);
+  check('held-out thresholds of their own: PF ≥ 1.15, ≥ 30 trades, never below 10 trades', h.pf === 1.15 && h.trades === 30 && !('months' in h) && holdCriteria(C, 0.7, { trades: 1 }).trades === 10 && holdCriteria(C, 0.7, { trades: 1 }).net === 0, JSON.stringify(h));
+  check('cross-check: gold → silver and euro, never the market itself; every market needs a profit and PF ≥ 1.1', crossDefaults('XAUUSDm').join() === 'XAGUSD,EURUSD' && !crossDefaults('EURUSDm').includes('EURUSD') && crossDefaults('BTCUSDm').join() === 'ETHUSD,XRPUSD' && crossDefaults('BTCUSDT').join() === 'ETHUSDT,SOLUSDT' && firstFail(crossGates({ trades: 80, net: 5, pf: 1.05 }, { criteria: C })).k === 'pf' && !firstFail(crossGates({ trades: 80, net: 5, pf: 1.2 }, { criteria: C })), crossDefaults('XAUUSDm').join());
+  // Panda must not read held-out numbers from the reasons of failed attempts
+  const S = { id: 'sY', task: 't', symbol: 'X', interval: '1h', direction: 'both', limits: { minutes: 60, attempts: 40 }, criteria: C, devShare: 0.6, holdLooks: 1, state: 'paused', want: 2, cross: [{ ask: 'XAGUSD' }], bars: { devBars: 1, devFrom: 1, devTo: 2 },
+    attempts: [{ n: 1, title: 'a', stage: 'hold-fail', fail: 'отложенные: PF 0.77 (≥ 1.15)', gates: [], dev: {}, score: 9 }, { n: 2, title: 'b', stage: 'validated', fail: 'Deflated Sharpe: 41%', gates: [], dev: {}, score: 8 }, { n: 3, title: 'c', stage: 'cross-fail', fail: 'XAGUSD: PF 0.90 (≥ 1.10)', gates: [], dev: {}, score: 7 }, { n: 4, title: 'd', passed: true, stage: 'validated', gates: [], dev: {}, score: 7 }] };
+  const B = brief(S);
+  check('brief: no held-out or validation numbers, other markets and finds named', !/0\.77|41%/.test(B) && /XAGUSD: PF 0\.90/.test(B) && /Found so far: #4 d.*2 DIFFERENT/.test(B) && /last 40% of history/.test(B), B.split('\n').slice(-5, -1).join(' / '));
+}
+
+// ── is the find proven? whole searches on simulated daily results with a known answer ──
+{
+  let s = 20261224; const R = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }, N = () => Math.sqrt(-2 * Math.log(R() + 1e-12)) * Math.cos(2 * Math.PI * R());
+  // Y years, one trade a day, `sr` = true annual Sharpe; 9 neighbour parameter sets share 90% of their noise (a real plateau)
+  const Y = 8, days = Array.from({ length: 252 * Y }, (_, i) => 17000 + Math.floor(i * 365 / 252)), from = days[0] * 86400, to = (days.at(-1) + 1) * 86400, cut = days[Math.floor(days.length * 0.7)] * 86400;
+  const series = sr => days.map(() => sr / Math.sqrt(252) + N()), tr = x => x.map((v, i) => ({ et: days[i] * 86400 + 3600, xt: days[i] * 86400 + 7200, size: 1, ep: 100, xp: 100, profit: 10 * v + 0.1, net: 10 * v }));
+  const search = edges => { // every attempt is a trial; the best one on development data goes on, as in the app
+    const A = edges.map(series), T = A.map(tr), blk = T.map(t => blockStats(t, from, cut, days)), sum = T.map(t => t.filter(q => q.xt < cut).reduce((a, q) => a + q.net, 0)), k = sum.indexOf(Math.max(...sum));
+    const cells = Array.from({ length: 9 }, (_, i) => ({ inputs: { a: i % 3, b: Math.floor(i / 3) }, trades: i === 4 ? T[k] : tr(A[k].map(v => edges[k] / Math.sqrt(252) + 0.95 * (v - edges[k] / Math.sqrt(252)) + 0.31 * N())) }));
+    const axis = key => ({ key, label: key, values: [0, 1, 2], numeric: true });
+    const r = buildReport({ axes: [axis('b'), axis('a')], cells, costs: { spread: 0.1 }, trialsBefore: edges.length, minTrades: 10, bars: { from, to, days, ann: 252, capital: 10000, count: days.length } });
+    const P = searchPBO(blk), g = finalGates(proofStats(r, edges.length), edges.length, P);
+    return { ok: g.every(x => x.ok), pbo: P.pbo, k, g };
+  };
+  const M = 25, none = Array.from({ length: M }, () => search(Array(40).fill(0))), real = Array.from({ length: M }, () => search([...Array(39).fill(0), 2.2]));
+  const cnt = a => a.filter(x => x.ok).length, avg = a => a.reduce((q, x) => q + x.pbo, 0) / a.length;
+  check('the best of 40 random strategies is not called proven', cnt(none) <= 1, `${cnt(none)} of ${M} searches, mean PBO ${(avg(none) * 100).toFixed(0)}%`);
+  check('a planted edge (Sharpe 2.2, 8 years) among 39 random ones is found', cnt(real) >= M * 0.8, `${cnt(real)} of ${M} searches, mean PBO ${(avg(real) * 100).toFixed(0)}%; ${real[0].g.map(x => x.text).join(' | ')}`);
+  check('the PBO of a search tells noise from an edge', avg(none) > 0.35 && avg(real) < 0.15, `${avg(none).toFixed(2)} / ${avg(real).toFixed(2)}`);
+  check('too few trials: PBO is not measurable, so nothing is called proven', !Number.isFinite(searchPBO([blockStats(tr(series(1)), from, cut, days)]).pbo) && finalGates({ S: 9, years: 8, ann: 252, n: 2016, skew: 0, kurt: 3, otherTrials: 9, median: 1, code: 'forward', title: '' }, 1, { pbo: NaN, trials: 1 }).find(x => x.k === 'pbo').ok === false, 'needs 8');
+  const a = sharpeToProve(0.8, 69), b = sharpeToProve(8, 69), c = sharpeToProve(8, 300);
+  check('the Sharpe needed for a proof falls with history and rises with trials', a > 4 && b < 1.6 && c > b, `0.8 y: ${a.toFixed(1)}, 8 y: ${b.toFixed(2)}, 8 y and 300 trials: ${c.toFixed(2)}`);
+  check('the same entries under other exits are one strategy', entryOverlap([1, 2, 3, 4], [1, 2, 3, 9]) === 0.75 && entryOverlap([1, 2], [5, 6]) === 0, '0.75 / 0');
+}
+
 // ── high win rate: the guards and the loss/win limit ──
 {
   const t = (et, xt, ep, xp) => ({ et, xt, ep, xp, size: 1, net: xp - ep });
@@ -48,7 +97,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   parts.push(t(330 * H, 335 * H, 100, 93)); // a gap through the stop: 3.5 ATR
   const g1 = guardFails(parts, bars), ns = [...parts, t(350 * H, 380 * H, 100, 70)];
   check('guard: partial closes + breakeven scratches + signal exits with a 3-ATR stop pass; a 15-ATR loss fails', g1.length === 0 && guardFails(ns, bars).some(g => g.k === 'stop'), `${g1.map(g => g.text).join('; ') || 'ok'} | ${guardFails(ns, bars).map(g => g.text).join('; ')}`);
-  const W = PRESETS.winrate.criteria, fake = gates({ win: 92, pf: 0.8, payoff: 12, net: -50, trades: 300 }, W), real = gates({ win: 91, pf: 1.6, payoff: 5.5, net: 120, trades: 300 }, W);
+  const W = PRESETS.winrate.criteria, rob = { no5: 60, top1: 5, months: 80, cost15: 90, mcDd: 12, r2: 0.95, recovery: 5, loseRun: 2 }, fake = gates({ win: 92, pf: 0.8, payoff: 12, net: -50, trades: 300, ...rob }, W), real = gates({ win: 91, pf: 1.6, payoff: 5.5, net: 120, trades: 300, ...rob }, W);
   check('preset: 92% win with loss 12× win fails; 91% with loss 5.5× passes', fake.some(g => g.k === 'payoff' && !g.ok) && real.every(g => g.ok), `${fake.filter(g => !g.ok).map(g => g.text).join(', ')} | ${real.map(g => g.text).join(', ')}`);
   check('grid 3×4 = 12 sets', gridCells({ a: [1, 2, 3], b: [1, 2, 3, 4] }).length === 12, '12');
 }
@@ -69,7 +118,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // ── a whole search on MOCK data with a stand-in Claude Code ──
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ql-search-')), port = 39500 + Math.floor(Math.random() * 90), log = path.join(home, 'fake.log');
 const srv = spawn(process.execPath, ['server.mjs'], { cwd: ROOT, env: { ...process.env, PORT: String(port), QL_HOME: home, MT5: '0', MOCK: '1', QL_PYTHON: '/bin/false', CLAUDE_BIN: path.join(HERE, 'fake-claude-search.sh'), FAKE_LOG: log }, stdio: 'ignore' });
-const U = `http://127.0.0.1:${port}`, get = p => fetch(U + p).then(r => r.json()), post = (p, b) => fetch(U + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b || {}) }).then(r => r.json());
+// a backtest can hold the server past the keep-alive limit and the idle socket is reset: a read is repeated once, as a browser does
+const U = `http://127.0.0.1:${port}`, get = async p => { try { return await (await fetch(U + p)).json(); } catch { await wait(500); return (await fetch(U + p)).json(); } }, post = (p, b) => fetch(U + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b || {}) }).then(r => r.json());
 try {
   for (let i = 0; i < 60; i++) { try { if ((await fetch(U + '/api/config')).ok) break; } catch { /* starting */ } await wait(300); }
   const cat = await get('/api/search');
@@ -83,8 +133,8 @@ try {
   const f = S.funnel, fake = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
   check('search finished on the attempt budget', S.state === 'done' && S.stopReason === 'attempts' && f.attempts === 8, `${S.state}/${S.stopReason}, attempts ${f.attempts}, turns ${S.turns}`);
   check('charts/history refused inside a search turn', /Auto-search turn: only `node ql.mjs attempt/.test(fake), (fake.split('== context')[1] || '').trim().split('\n')[0].slice(0, 90));
-  const dis = (fake.match(/--disallowedTools (Read\(\S+\))/) || [])[1] || '';
-  check('search turns: the data folder (quotes, stored results) closed to the file tools', dis === `Read(/${path.join(home, 'data')}/**)`, dis || 'no --disallowedTools');
+  const dis = ((fake.match(/--disallowedTools (.+?) --setting-sources/) || [])[1] || '').split(',');
+  check('search turns: the data folder (quotes, stored results) and the internet closed', dis.includes(`Read(/${path.join(home, 'data')}/**)`) && dis.includes('WebSearch') && dis.includes('WebFetch'), dis.join(', ') || 'no --disallowedTools');
   check(`${3} attempts per turn: the 4th refused`, /3 attempts per turn/.test(fake), (fake.match(/.*attempts per turn.*/) || ['no refusal'])[0].slice(0, 80));
   check('held-out data opened at most 5 times', S.holdLooks === 5 && f.holdSpent >= 1, `openings ${S.holdLooks}, used-up ${f.holdSpent}, held-out pass ${f.holdPass}, fail ${f.holdFail}, repaint ${f.repaint}`);
   const v = S.attempts.find(a => a.validation);
@@ -96,8 +146,26 @@ try {
   // the same trades under three names: the held-out part is opened once, the copies reuse it
   const tw = await post('/api/search/start', { task: 'twin check', symbol: 'BTCUSDT', interval: '15m', minutes: 30, attempts: 3, stopOnPass: false, telegram: false, bars: 5000, criteria: { pf: 0.01, ddPct: 100000, trades: 5, sharpe: -100, net: '' } });
   let TW; for (let i = 0; i < 300; i++) { TW = (await get(`/api/search/${tw.search.id}`)).search; if (TW && ['done', 'stopped', 'error', 'limit'].includes(TW.state)) break; await wait(1000); }
-  const twins = TW.attempts.filter(a => a.holdTwin === 1);
-  check('a copy with the same trades does not spend a held-out opening', TW.holdLooks === 1 && twins.length === 2 && JSON.stringify(TW.attempts[1].hold) === JSON.stringify(TW.attempts[0].hold), `openings ${TW.holdLooks}, copies of #1: ${twins.map(a => '#' + a.n).join(', ')}`);
+  const twins = TW.attempts.filter(a => a.stage === 'dup' && a.dupOf === 1);
+  check('a copy with the same trades is rejected before the held-out part, but counts as a trial', TW.holdLooks === 1 && twins.length === 2 && TW.trials === 3 && TW.funnel.dup === 2, `openings ${TW.holdLooks}, copies of #1: ${twins.map(a => '#' + a.n).join(', ')}, trials ${TW.trials}`);
+  check('one first attempt is never enough for «found»', TW.funnel.passed === 0 && (!TW.attempts[0].final || TW.attempts[0].final.some(g => g.k === 'pbo' && !g.ok)), (TW.attempts[0].final || []).map(g => g.text).join(' | ') || TW.attempts[0].fail);
+  // other markets: a strict PF there stops every candidate before the held-out part is opened
+  const loose = { pf: 0.01, ddPct: 100000, trades: 5, sharpe: -100, net: '' }, until = async sid => { let X; for (let i = 0; i < 400; i++) { X = (await get(`/api/search/${sid}`)).search; if (X && ['done', 'stopped', 'error', 'limit'].includes(X.state)) return X; await wait(1000); } return X; };
+  const cx = await post('/api/search/start', { task: 'random entries', symbol: 'BTCUSDT', interval: '15m', minutes: 30, attempts: 3, want: 0, telegram: false, bars: 5000, criteria: loose, devShare: 0.6, holdCriteria: { pf: 1.15, trades: 12 }, cross: 'ethusdt, XAUUSD', crossPf: 3 }), CX = await until(cx.search.id);
+  check('cross-check: a candidate that fails on another market never opens the held-out part', CX.state === 'done' && CX.funnel.crossFail === 3 && CX.holdLooks === 0 && CX.attempts[0].cross.length === 2 && CX.why.some(w => w[0] === 'cross-fail'), `${CX.state} ${CX.note}, stopped there ${CX.funnel.crossFail}, openings ${CX.holdLooks}; ${CX.attempts[0].fail}`);
+  check('held-out share and thresholds chosen by the user', CX.devShare === 0.6 && Math.abs(CX.bars.holdBars / CX.bars.total - 0.4) < 0.01 && CX.holdCriteria.pf === 1.15 && CX.holdCriteria.trades === 12, `${CX.bars.holdBars} of ${CX.bars.total}, ${JSON.stringify(CX.holdCriteria)}`);
+  check('cross-check: the main market or a nonsense name is refused', !(await post('/api/search/start', { task: 'x', symbol: 'BTCUSDT', interval: '15m', cross: ['BTCUSDT'] })).ok && !(await post('/api/search/start', { task: 'x', symbol: 'BTCUSDT', interval: '15m', cross: ['A', '<b>'] })).ok && !(await post('/api/search/start', { task: 'x', symbol: 'BTCUSDT', interval: '15m', cross: 'A1,A2,A3,A4' })).ok, 'refused');
+  // MOCK prices carry a slow cycle: 8 random strategies, then one that follows it → only that one is found, and the search stops by itself
+  const pe = await post('/api/search/start', { task: 'planted edge', symbol: 'BTCUSDT', interval: '15m', minutes: 30, attempts: 20, want: 1, telegram: false, bars: 5000, criteria: { pf: 1.3, ddPct: 50, trades: 15, sharpe: 0.8, net: 0, no5: 0, top1: 50, months: 50, cost15: 0 }, holdCriteria: { pf: 1.15, trades: 10, net: 0 }, cross: ['ETHUSDT'] }), PE = await until(pe.search.id), won = PE.attempts.filter(a => a.passed);
+  check('whole app: random strategies rejected, the planted edge found, the search stops', PE.stopReason === 'passed' && PE.funnel.passed === 1 && won[0].title.startsWith('Edge') && PE.attempts.filter(a => /^Random/.test(a.title)).every(a => !a.passed) && won[0].cross[0].ok, `${PE.state}/${PE.stopReason} ${PE.note}; ${PE.attempts.map(a => `#${a.n} ${a.title}: ${a.passed ? 'FOUND' : a.stage + ' ' + (a.fail || a.error || '')}`).join('; ')}; ${(won[0] || {}).final?.map(g => g.text).join(' | ')}`);
+  // all 68 criteria at once on a real run: every value is measured or says why not; a criterion only the open positions show
+  const ALL = Object.fromEntries(Object.entries(cat.criteria).map(([k, d]) => [k, d.dir === 'min' ? -1e9 : 1e9])), full = await post('/api/search/start', { task: 'EMA crosses', symbol: 'BTCUSDT', interval: '15m', minutes: 30, attempts: 3, want: 0, telegram: false, bars: 5000, criteria: ALL, holdCriteria: ALL }), FA = await until(full.search.id), g1 = FA.attempts.find(a => !a.error).gates;
+  const dead = g1.filter(g => !g.na && g.got === '—').map(g => g.k), skipped = g1.filter(g => g.na).map(g => g.k);
+  check('all 68 criteria measured in a real run', g1.length === 68 && !dead.length, `${g1.length} values, not measurable on this history: ${skipped.join(', ') || 'none'}; empty: ${dead.join(', ') || 'none'}`);
+  const chk = await get(`/api/search/check?symbol=XAUUSDm&years=1&criteria=${encodeURIComponent('{"winDays":300}')}`), refuse = await post('/api/search/start', { task: 'x', symbol: 'BTCUSDT', interval: '15m', direction: 'long', criteria: { shortPct: 5 } });
+  check('the plan check names what cannot be met; the start refuses contradictions', chk.ok && chk.issues.some(x => x.hard) && !refuse.ok && /противоречат/.test(refuse.error), `${chk.issues[0] && chk.issues[0].text} | ${refuse.error}`);
+  const hint = await get('/api/search/hints?symbol=XAUUSDm&years=0.8&trials=69');
+  check('hints for the plan', hint.ok && hint.cross.join() === 'XAGUSD,EURUSD' && hint.sharpe > 4, JSON.stringify(hint));
   // variations of the user's indicator, high win rate preset
   const IND = '//@version=6\nindicator("My EMA signal", overlay = true)\nplotshape(ta.crossover(ta.ema(close, 5), ta.ema(close, 20)), style = shape.triangleup)\n';
   const sv = await post('/api/search/start', { task: 'variations of my signal', base: { kind: 'file', name: 'my_signal.pine', code: IND }, preset: 'winrate', criteria: { win: 90, pf: 1.3, net: 0, trades: 5 }, symbol: 'BTCUSDT', interval: '15m', minutes: 30, attempts: 3, stopOnPass: false, telegram: false, bars: 5000 });

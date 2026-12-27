@@ -13,7 +13,7 @@ Cursor agenti va h.k.) nusxalang. Agent rasmiy relizni yuklab oladi, o'rnatadi v
 ```text
 Install the open-source desktop app "Pandich Lab" on this computer for me.
 
-Official source (use nothing else): https://github.com/pandich93/pandich-lab
+Official source (use nothing else): https://github.com/pandich93/ai-trading-lab
 Download only from that repository's GitHub Releases.
 
 Rules
@@ -26,7 +26,7 @@ Rules
 Steps
 1. Detect the OS and CPU architecture. Supported: Windows 10/11 x64, macOS 12+ (Apple Silicon or Intel).
    On anything else use the "From source" fallback at the end.
-2. Read https://api.github.com/repos/pandich93/pandich-lab/releases/latest and pick the asset:
+2. Read https://api.github.com/repos/pandich93/ai-trading-lab/releases/latest and pick the asset:
    Windows -> PandichLab-<version>-win-x64.exe ; macOS -> PandichLab-<version>-mac-universal.dmg
    (the same files are also attached as PandichLab-Setup.exe / PandichLab-mac.dmg; prefer the versioned names,
    their checksums are listed in latest.yml / latest-mac.yml)
@@ -58,8 +58,8 @@ Steps
 
 From source (Linux, or if I prefer not to use the installer)
 - Needs Node.js 18+ and git. Then:
-    git clone https://github.com/pandich93/pandich-lab.git
-    cd pandich-lab && npm install && npm start
+    git clone https://github.com/pandich93/ai-trading-lab.git
+    cd ai-trading-lab && npm install && npm start
   Open http://localhost:3777 . The server listens on 127.0.0.1 only; never expose it to a network.
 ```
 

@@ -5,6 +5,7 @@
 //   node ql.mjs context                       what is on the chart: symbol, TF, stats, swings, indicators, drawings, last 120 bars
 //   node ql.mjs bars <interval> [n] [SYMBOL]  OHLCV CSV of another timeframe/symbol (n ≤ 500)
 //   node ql.mjs draw '<json>' | --file f.json draw object(s) on the chart (JSON object or array)
+//   node ql.mjs scan [SYMBOL] [tf,tf,tf] [--draw] [--watchlist]  structure, liquidity, levels and rule-based setups on several timeframes
 //   node ql.mjs draw-clear                    remove drawings previously made by Panda
 //   node ql.mjs validate --file spec.json     honest grid validation of a strategy (region, deflated Sharpe, walk-forward, Monte Carlo, verdict)
 //   node ql.mjs validate-status <job id>      wait for a validation that is still running
@@ -20,6 +21,7 @@
 //   node ql.mjs desk-status | desk-pause <id> | desk-resume <id>
 //   node ql.mjs youtube <link>                YouTube video → work/video_<id>.md (description, chapters, transcript)
 //   node ql.mjs journal [query | YouTube link]  earlier chats: verdicts, videos, last advice (was this checked before?)
+//   node ql.mjs ideas [words]                  ideas tested before: market, period, result after costs, status
 //   node ql.mjs watch-add [file.pine] [name]   turn the script's alerts into a Watch signal (every closed bar, Telegram)
 //   node ql.mjs layout <1|2h|2v|3|4|6|8>       screen layout: 1 to 8 charts
 //   node ql.mjs replay <bars back | "YYYY-MM-DD HH:MM">  start Bar Replay on the user's chart
@@ -27,6 +29,7 @@
 // Env (set by server when it spawns claude): QL_PORT, QL_SID
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { commandHelp } from './commands.mjs'; // the one description of every command
 
 const PORT = process.env.QL_PORT || '3777';
@@ -45,15 +48,23 @@ const clip = t => {
   const s = String(t ?? ''); if (!HEAD) return s;
   const lines = s.split('\n'); return lines.length <= HEAD ? s : lines.slice(0, HEAD).join('\n') + `\n… (${lines.length - HEAD} more lines — run again without --head to see them)`;
 };
+// inside a Panda turn (QL_SID) commands read files only from the agent folder and the library: no way around the closed data folder
+const inside = f => {
+  const p = path.resolve(f); if (!SID) return p;
+  let real; try { real = fs.realpathSync(p); } catch { throw new Error(`no such file: ${f}`); }
+  const here = fs.realpathSync(path.dirname(fileURLToPath(import.meta.url))), roots = [here, path.join(here, '..', 'library')];
+  if (!roots.some(r => real.startsWith(path.resolve(r) + path.sep))) { console.log('ERROR: files are read only from work/ and ../library/'); process.exit(1); }
+  return p;
+};
 const out = r => { console.log(clip(r.ok ? r.summary : `ERROR: ${r.error}`)); process.exit(r.ok ? 0 : 1); };
 
 const [cmd, ...rest] = argv;
 try {
   if (cmd === 'attempt' && rest[0]) { // auto-search: one strategy on the development data
     const gi = rest.indexOf('--grid'), grid = gi >= 0 ? rest.slice(gi + 1).join(' ') : null;
-    out(await post('/api/agent/attempt', { code: fs.readFileSync(path.resolve(rest[0]), 'utf8'), logic: rest.slice(1, gi >= 0 ? gi : undefined).join(' '), grid }));
+    out(await post('/api/agent/attempt', { code: fs.readFileSync(inside(rest[0]), 'utf8'), logic: rest.slice(1, gi >= 0 ? gi : undefined).join(' '), grid }));
   } else if (cmd === 'run' && rest[0]) {
-    out(await post('/api/agent/run', { code: fs.readFileSync(path.resolve(rest[0]), 'utf8') }));
+    out(await post('/api/agent/run', { code: fs.readFileSync(inside(rest[0]), 'utf8') }));
   } else if (cmd === 'chart' && rest[0]) {
     out(await post('/api/agent/chart', { symbol: rest[0], interval: rest[1] }));
   } else if (cmd === 'context') {
@@ -61,32 +72,32 @@ try {
   } else if (cmd === 'bars' && rest[0]) {
     out(await post('/api/agent/bars', { interval: rest[0], n: rest[1], symbol: rest[2] }));
   } else if (cmd === 'draw' && rest[0]) {
-    const raw = rest[0] === '--file' ? fs.readFileSync(path.resolve(rest[1]), 'utf8') : rest.join(' ');
+    const raw = rest[0] === '--file' ? fs.readFileSync(inside(rest[1]), 'utf8') : rest.join(' ');
     let items; try { items = JSON.parse(raw); } catch (e) { console.log(`ERROR: invalid JSON: ${e.message}`); process.exit(1); }
     out(await post('/api/agent/draw', { items }));
   } else if (cmd === 'validate' && rest[0]) {
-    const raw = rest[0] === '--file' ? fs.readFileSync(path.resolve(rest[1]), 'utf8') : rest.join(' ');
+    const raw = rest[0] === '--file' ? fs.readFileSync(inside(rest[1]), 'utf8') : rest.join(' ');
     let spec; try { spec = JSON.parse(raw); } catch (e) { console.log(`ERROR: invalid JSON: ${e.message}`); process.exit(1); }
-    if (spec.file) { spec.code = fs.readFileSync(path.resolve(spec.file), 'utf8'); delete spec.file; }
+    if (spec.file) { spec.code = fs.readFileSync(inside(spec.file), 'utf8'); delete spec.file; }
     out(await post('/api/agent/validate', { spec }));
   } else if (cmd === 'crosscheck' && rest[0]) {
-    const raw = rest[0] === '--file' ? fs.readFileSync(path.resolve(rest[1]), 'utf8') : rest.join(' ');
+    const raw = rest[0] === '--file' ? fs.readFileSync(inside(rest[1]), 'utf8') : rest.join(' ');
     let spec; try { spec = JSON.parse(raw); } catch (e) { console.log(`ERROR: invalid JSON: ${e.message}`); process.exit(1); }
-    if (spec.file) { spec.code = fs.readFileSync(path.resolve(spec.file), 'utf8'); delete spec.file; }
+    if (spec.file) { spec.code = fs.readFileSync(inside(spec.file), 'utf8'); delete spec.file; }
     out(await post('/api/agent/crosscheck', { spec }));
   } else if (cmd === 'history') {
     out(await post('/api/agent/history', { symbol: rest[0], interval: rest[1], bars: rest[2] ? Number(rest[2]) : undefined }));
   } else if (cmd === 'examples' && rest[0]) {
-    const raw = rest[0] === '--file' ? fs.readFileSync(path.resolve(rest[1]), 'utf8') : rest.join(' ');
+    const raw = rest[0] === '--file' ? fs.readFileSync(inside(rest[1]), 'utf8') : rest.join(' ');
     let spec; try { spec = JSON.parse(raw); } catch (e) { console.log(`ERROR: invalid JSON: ${e.message}`); process.exit(1); }
-    if (spec.file) { spec.code = fs.readFileSync(path.resolve(spec.file), 'utf8'); delete spec.file; }
+    if (spec.file) { spec.code = fs.readFileSync(inside(spec.file), 'utf8'); delete spec.file; }
     out(await post('/api/agent/examples', { spec }));
   } else if (cmd === 'examples-status' && rest[0]) {
     out(await post('/api/agent/examples-status', { id: rest[0] }));
   } else if (cmd === 'crosscheck-status' && rest[0]) {
     out(await post('/api/agent/crosscheck-status', { id: rest[0] }));
   } else if (cmd === 'research-plan' && rest[0]) {
-    const raw = rest[0] === '--file' ? fs.readFileSync(path.resolve(rest[1]), 'utf8') : rest.join(' ');
+    const raw = rest[0] === '--file' ? fs.readFileSync(inside(rest[1]), 'utf8') : rest.join(' ');
     let plan; try { plan = JSON.parse(raw); } catch (e) { console.log(`ERROR: invalid JSON: ${e.message}`); process.exit(1); }
     out(await post('/api/agent/research-plan', { plan }));
   } else if (cmd === 'research-skip' && rest[0]) {
@@ -99,16 +110,16 @@ try {
     out(await post('/api/agent/validate-status', { id: rest[0] }));
   } else if (cmd === 'repaint') {
     const file = rest.find(x => /\.pine$/i.test(x)), n = rest.find(x => /^\d+$/.test(x));
-    out(await post('/api/agent/repaint', { code: file ? fs.readFileSync(path.resolve(file), 'utf8') : undefined, check: n ? Number(n) : undefined }));
+    out(await post('/api/agent/repaint', { code: file ? fs.readFileSync(inside(file), 'utf8') : undefined, check: n ? Number(n) : undefined }));
   } else if (cmd === 'repaint-status' && rest[0]) {
     out(await post('/api/agent/repaint-status', { id: rest[0] }));
   } else if (cmd === 'forward-start') {
     const file = rest.find(x => /\.pine$/i.test(x));
-    out(await post('/api/agent/forward-start', { code: file ? fs.readFileSync(path.resolve(file), 'utf8') : undefined }));
+    out(await post('/api/agent/forward-start', { code: file ? fs.readFileSync(inside(file), 'utf8') : undefined }));
   } else if (cmd === 'desk-start') {
     const file = rest.find(x => /\.pine$/i.test(x)), opt = k => { const i = rest.indexOf('--' + k); return i >= 0 ? rest[i + 1] : undefined; };
     const markets = (opt('markets') || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const [symbol, interval] = x.split(':'); return { symbol, interval }; });
-    out(await post('/api/agent/desk-start', { code: file ? fs.readFileSync(path.resolve(file), 'utf8') : undefined, mode: opt('mode'), markets, risk: opt('risk'), name: opt('name'), start: opt('start') }));
+    out(await post('/api/agent/desk-start', { code: file ? fs.readFileSync(inside(file), 'utf8') : undefined, mode: opt('mode'), markets, risk: opt('risk'), name: opt('name'), start: opt('start') }));
   } else if (cmd === 'desk-status') {
     out(await post('/api/agent/desk-status', {}));
   } else if ((cmd === 'desk-pause' || cmd === 'desk-resume') && rest[0]) {
@@ -119,13 +130,18 @@ try {
     out(await post('/api/agent/youtube', { url: rest[0] }));
   } else if (cmd === 'watch-add') {
     const file = rest.find(x => /\.pine$/i.test(x)), name = rest.filter(x => x !== file).join(' ');
-    out(await post('/api/agent/watch-add', { code: file ? fs.readFileSync(path.resolve(file), 'utf8') : undefined, name: name || undefined }));
+    out(await post('/api/agent/watch-add', { code: file ? fs.readFileSync(inside(file), 'utf8') : undefined, name: name || undefined }));
   } else if (cmd === 'layout' && rest[0]) {
     out(await post('/api/agent/layout', { layout: rest[0] }));
   } else if (cmd === 'replay' && rest[0]) {
     out(await post('/api/agent/replay', { at: rest.join(' ') }));
   } else if (cmd === 'journal') {
     out(await post('/api/agent/journal', { q: rest.join(' ') }));
+  } else if (cmd === 'ideas') {
+    out(await post('/api/agent/ideas', { q: rest.join(' ') }));
+  } else if (cmd === 'scan') {
+    const flag = k => rest.includes('--' + k), pos = rest.filter(x => !x.startsWith('--')), tfs = pos.find(x => /^\d+[smhdwM](,\d+[smhdwM])*$/.test(x));
+    out(await post('/api/agent/scan', { symbol: pos.find(x => x !== tfs), tfs, draw: flag('draw'), watchlist: flag('watchlist') }));
   } else if (cmd === 'draw-clear') {
     out(await post('/api/agent/draw-clear', {}));
   } else if (cmd === 'help') {
