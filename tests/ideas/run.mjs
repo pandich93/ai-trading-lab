@@ -37,6 +37,7 @@ check('attempts that repeat a tested idea are named for the user', JSON.stringif
 
 // ── the server ──
 const SECRET = '0.77'; // a number of the base that must never reach an auto-search
+const leaks = t => /(?<![\d.])0\.77(?!\d)/.test(t); // SECRET as a number of its own: a random attempt may show Sharpe 10.779
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function boot(bin, home, extra = {}) {
   const port = 39100 + Math.floor(Math.random() * 700), log = path.join(home, 'fake.log'); fs.writeFileSync(log, '');
@@ -54,7 +55,7 @@ async function chat() {
     check('ql.mjs ideas: match and honest "not tested"', /Tested before, 1 match/.test(L) && /Nothing in the base matches «heikin renko»/.test(L));
     L = await say('пересечение средних', 'test'); check('strategy turn: the short list is there', /Ideas already tested/.test(L) && /Пробой Лондона: XAUUSDm 15m/.test(L));
     L = await say('нарисуй зоны FVG', 'build'); check('indicator turn: nothing extra', !/tested before\.|Ideas already tested/.test(L.split('=== COMMANDS')[0]));
-    L = await say('проверь пробой Лондона', 'test', { replayUntil: Math.floor(Date.now() / 1000) - 86400 }); check('Bar Replay: neither the message nor the command shows the base', !L.includes(SECRET) && /Bar Replay is on/.test(L));
+    L = await say('проверь пробой Лондона', 'test', { replayUntil: Math.floor(Date.now() / 1000) - 86400 }); check('Bar Replay: neither the message nor the command shows the base', !leaks(L) && /Bar Replay is on/.test(L));
     await say('validate me', 'test'); let r = await s.get('/api/ideas'), x = r.list.find(i => i.key === 'EMA cross idea');
     check('a finished validation is recorded with its rule, period and status', x && x.rule.startsWith('EMA fast crosses') && x.tests.length === 1 && x.tests[0].symbol === 'XAUUSD' && /^\d{4}-\d\d-\d\d$/.test(x.tests[0].to) && ['none', 'few', 'cand'].includes(x.status), x && `${x.status}, ${x.tests[0].n} trades, Sharpe ${x.tests[0].v}`);
     await say('validate me', 'test'); r = await s.get('/api/ideas'); check('a repeat updates its row, no copy', r.list.filter(i => i.key === 'EMA cross idea').length === 1 && r.list.find(i => i.key === 'EMA cross idea').tests.length === 1 && r.list.length === 5);
@@ -71,7 +72,7 @@ async function search() {
     let v = null, live = null; for (let i = 0; i < 150; i++) { v = (await s.get(`/api/search/${id}`)).search; if (v.state === 'running' && v.attempts.length) live = live || v; if (['done', 'stopped', 'error'].includes(v.state)) break; await wait(300); }
     const L = s.log();
     check('auto-search ran', v && v.attempts.length >= 1, v && `${v.state}, ${v.attempts.length} attempts`);
-    check('auto-search: no number and no name from the base in the brief or by command', L.includes('=== PROMPT') && !L.includes(SECRET) && !/tested before|already tested|Пробой Лондона|no edge found/i.test(L) && /Auto-search turn: only/.test(L));
+    check('auto-search: no number and no name from the base in the brief or by command', L.includes('=== PROMPT') && !leaks(L) && !/tested before|already tested|Пробой Лондона|no edge found/i.test(L) && /Auto-search turn: only/.test(L));
     check('while it runs the matches are hidden, after the end the user sees them', (!live || !live.known.length) && v.known.some(k => k.id === 'lon' && k.ns.length), JSON.stringify(v.known.map(k => [k.id, k.ns])));
   } finally { s.srv.kill(); }
 }
