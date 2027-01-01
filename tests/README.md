@@ -1,5 +1,10 @@
 # Tests
 
+`node tests/all.mjs` runs every suite that needs no account, broker or internet (`--only day` for one part, `--jobs 2`, `--chrome PATH`); GitHub does the same on every push and pull request. Not in it:
+- `tests/pine/run.mjs` needs Binance data, `tests/agent/web.mjs` needs the real Claude Code CLI;
+- the check of Binance seconds in `tests/seconds/run.mjs` is left out there (`QL_TEST_OFFLINE=1`);
+- `tests/day/run.mjs`, `office.mjs` and `ui.py` say «skipped» without `tests/day/fixtures/`, which is not redistributed.
+
 ## Pine reference set — `node tests/pine/run.mjs`
 49 Pine v6 cases plus every script in `library/`, run through the app's own `/api/run`:
 - `ta.*` (sma, ema, rma, wma, rsi, atr, tr, stdev, highest/lowest, cci, stoch, change, obv, vwap, bands, macd, crossover, pivots, supertrend) compared bar by bar with independent formulas in `tests/pine/ref.mjs` (TradingView definitions);
@@ -55,7 +60,7 @@ MOCK data: a paper forward starts (backtest trades already sorted into post-mort
 - `run.mjs`, part 1 (MOCK): a paper desk on two markets replays the last bars as if they arrived live (`/api/debug/desk-replay`) — the strategy's own stop/target from `strategy.exit`, 1% sizing, exits at −1R / +2R, balance, every agent in the journal, setup cards (steps, decision, result in R), the wall-screen data, the live stream; limits: entries per day, calendar pause, headline-mood filter, analyst filter; the analyst gives no rating on a short backtest; settings never change mode/markets; pause / resume / manual close / delete; Panda's desk commands.
 - `run.mjs`, part 2 (stand-in MT5 bridge): an MT5 demo desk sends orders with SL, TP and its magic number, a manual close is synced back with the broker's profit and commissions, a switch to a real account pauses the desk, a new desk on a real account is refused.
 - `bridge_trade.py`: the bridge's trade commands on a stand-in MetaTrader5 module — the demo lock (a real account refuses `order` and `close`, nothing is sent), stops level, volume floored to the step, filling fallback after INVALID_FILL, positions by magic, a foreign position is not closed, deals of a position.
-- `daylimit.mjs` (about a minute): the worst case of the day (`risk.dayWorstPct`: today's loss + open risk at the stops + the new trade) and the timed close (`risk.flatAt`, UTC): the arithmetic, a paper replay with and without them, the live clock on paper and through the stand-in MT5 bridge; both are off by default.
+- `daylimit.mjs` (about two minutes): the worst case of the day (`risk.dayWorstPct`: today's loss + open risk at the stops + the new trade) and the timed close (`risk.flatAt`, UTC): the arithmetic, a paper replay with and without them, the live clock on paper and through the stand-in MT5 bridge; both are off by default.
 
 ## App shell — `python3 tests/shell/ui.py`
 Section rail, Panda on the right (resize from its left edge), timeframe shortcuts, «Спросить Panda», status bar, light/dark theme (chart repaint, reload), GitHub star link and its one-time ask. 19 checks.

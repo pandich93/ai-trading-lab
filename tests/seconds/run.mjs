@@ -50,8 +50,9 @@ try {
   const ser = (run.result && run.result.series) || [], last = k => { const d = (ser.find(x => x.title === k) || {}).data; return d && d.length ? d[d.length - 1].v : undefined; };
   check('Pine on 5s: timeframe.in_seconds() = 5, timeframe.isseconds, request.security("30S") works', run.ok !== false && last('tf') === 5 && last('isSec') === 1 && Number.isFinite(last('c30')), run.error || JSON.stringify({ tf: last('tf'), isSec: last('isSec'), c30: last('c30') }));
   // Binance: native 1s klines, other seconds built from them
-  const kb = await get('/api/klines?symbol=BTCUSDT&interval=5s&limit=300'), bb = kb.bars || [];
-  check('Binance 5s from native 1s klines', bb.length >= 250 && bb.every(b => b.time % 5 === 0) && Math.abs(bb.at(-1).time - Date.now() / 1000) < 30, kb.error || `${bb.length} bars, last ${bb.length && new Date(bb.at(-1).time * 1000).toISOString().slice(11, 19)}`);
+  if (process.env.QL_TEST_OFFLINE) console.log('– Binance 5s from native 1s klines: not run, needs the internet');
+  else { const kb = await get('/api/klines?symbol=BTCUSDT&interval=5s&limit=300'), bb = kb.bars || [];
+  check('Binance 5s from native 1s klines', bb.length >= 250 && bb.every(b => b.time % 5 === 0) && Math.abs(bb.at(-1).time - Date.now() / 1000) < 30, kb.error || `${bb.length} bars, last ${bb.length && new Date(bb.at(-1).time * 1000).toISOString().slice(11, 19)}`); }
 } catch (e) { check('test ran', false, e.stack); }
 finally { srv.kill(); }
 console.log(`\n${rows.filter(Boolean).length}/${rows.length} passed`); process.exitCode = rows.every(Boolean) ? 0 : 1;

@@ -1,0 +1,20 @@
+name: "Idea · Идея"
+description: "What is missing for your work · Чего не хватает для вашей работы"
+title: "Idea: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: "What are you trying to do · Что вы хотите сделать"
+      description: "The task, not the solution · Задача, а не решение"
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: "How do you do it now · Как вы делаете это сейчас"
+  - type: textarea
+    id: help
+    attributes:
+      label: "What would help · Что помогло бы"

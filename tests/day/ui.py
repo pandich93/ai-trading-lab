@@ -6,6 +6,7 @@ import asyncio, datetime, json, os, subprocess, sys, tempfile, time, urllib.requ
 from playwright.async_api import async_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 arg = lambda k, d=None: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
+if not os.path.exists(os.path.join(ROOT, 'tests/day/fixtures/TSLA-60d5m.json.gz')): print('skipped: no tests/day/fixtures'); sys.exit(0)
 CHROME, SHOTS = arg('--chrome', '/usr/bin/google-chrome'), arg('--shots')
 ok = []
 def check(name, cond, msg=''):

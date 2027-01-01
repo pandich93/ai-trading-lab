@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Desk day-limit test: node tests/desk/daylimit.mjs (about a minute: the MT5 part waits for the next minute of the clock)
+// Desk day-limit test: node tests/desk/daylimit.mjs (about two minutes)
 // risk.dayWorstPct (the worst case of the day at the stops) and risk.flatAt (every position closed at HH:MM UTC): the arithmetic, a paper
 // replay with and without them, the live clock on paper and through the stand-in MT5 bridge. Both are off by default.
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
@@ -34,23 +34,25 @@ async function start(env) {
   check('limit used up → the risk manager refuses before the Strategist is asked; off by default', !rc.ok && /худший случай/.test(rc.why.join()) && off.risk.dayWorstPct === 0 && off.risk.flatAt === '' && dayWorst(off, st([]), 1e9) === null && normConfig({ markets: [], risk: { flatAt: '25:00' } }).risk.flatAt === '', rc.why.join());
 }
 
-const mk = [{ symbol: 'XAUUSD', interval: '5m' }, { symbol: 'BTCUSDT', interval: '15m' }], news = { calendar: false, headlines: false };
+const mk = [{ symbol: 'XAUUSD', interval: '5m' }, ...['BTCUSDT', 'ETHUSDT', 'EURUSD'].map(symbol => ({ symbol, interval: '15m' }))], // four markets: two trades have to be open at once
+   news = { calendar: false, headlines: false };
 const desk = (name, risk = {}) => ({ name, code: LIB, source: 'library', mode: 'paper', markets: mk, account: { start: 10000 }, news, telegram: false, risk: { riskPct: 1, maxOpen: 5, maxPerSymbol: 1, maxTradesDay: 50, ...risk } });
 const paperHome = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ql-dl-'));
-async function run(name, risk) { // one replay on a server of its own
+async function run(name, risk, bars = 300) { // one replay on a server of its own
   const S = await start({ QL_HOME: paperHome(), MOCK: '1', QL_DESK_MS: '600000' });
-  try { const c = await S.post('/api/desk/create', desk(name, risk)); return (await S.post('/api/debug/desk-replay', { id: c.desk.id, bars: 300 })).desk; } finally { await S.stop(); }
+  try { const c = await S.post('/api/desk/create', desk(name, risk)); return (await S.post('/api/debug/desk-replay', { id: c.desk.id, bars })).desk; } finally { await S.stop(); }
 }
 const all = d => [...d.closed, ...d.positions].sort((a, b) => a.et - b.et);
+// rebuilt from the trades alone: at every entry the day's closed loss + the open trades at their stops + the new one
+const peak = d => { const xs = all(d); let worst = 0; for (const t of xs) { const day = Math.floor(t.et / 86400), done = d.closed.filter(c => c.xt <= t.et && Math.floor(c.xt / 86400) === day).reduce((s, c) => s + c.net, 0);
+  const open = xs.filter(p => p !== t && p.et <= t.et && (!p.xt || p.xt > t.et) && xs.indexOf(p) < xs.indexOf(t)), risk = p => Math.max(0, -pnlOf(p, p.sl) + commOf(p, p.sl) + (p.entryComm || 0));
+  worst = Math.max(worst, Math.max(0, -done) + open.reduce((s, p) => s + risk(p), 0) + risk(t)); } return worst; };
 async function replays() {
   try {
-    const D0 = await run('off'), long = all(D0).filter(x => x.xt).sort((a, b) => (b.xt - b.et) - (a.xt - a.et))[0]; // the flat times are taken inside the longest trade, so there is something to close
+    let bars = 300, D0 = await run('off'); if (peak(D0) <= 155) D0 = await run('off', {}, bars = 500); // the synthetic bars depend on the clock
+    const long = all(D0).filter(x => x.xt).sort((a, b) => (b.xt - b.et) - (a.xt - a.et))[0]; // the flat times are taken inside the longest trade, so there is something to close
     const mid = Math.ceil((long.et + (long.xt - long.et) / 3) / 900) * 900, at = hhmm(mid), inside = hhmm(mid + 420);
-    const [D1, D2, D3] = await Promise.all([run('worst', { dayWorstPct: 1.5 }), run('flat', { flatAt: at }), run('flat2', { flatAt: inside })]);
-    // rebuilt from the trades alone: at every entry the day's closed loss + the open trades at their stops + the new one
-    const peak = d => { const xs = all(d); let worst = 0; for (const t of xs) { const day = Math.floor(t.et / 86400), done = d.closed.filter(c => c.xt <= t.et && Math.floor(c.xt / 86400) === day).reduce((s, c) => s + c.net, 0);
-      const open = xs.filter(p => p !== t && p.et <= t.et && (!p.xt || p.xt > t.et) && xs.indexOf(p) < xs.indexOf(t)), risk = p => Math.max(0, -pnlOf(p, p.sl) + commOf(p, p.sl) + (p.entryComm || 0));
-      worst = Math.max(worst, Math.max(0, -done) + open.reduce((s, p) => s + risk(p), 0) + risk(t)); } return worst; };
+    const [D1, D2, D3] = await Promise.all([run('worst', { dayWorstPct: 1.5 }, bars), run('flat', { flatAt: at }, bars), run('flat2', { flatAt: inside }, bars)]);
     const refused = D1.log.filter(e => e.agent === 'chief' && /худший случай дня/.test(e.text)).length;
     check('replay with 1.5%: no entry ever goes over the limit, some are refused; without the limit the same signals do go over', all(D1).length > 0 && peak(D1) <= 10000 * 1.02 * 0.015 && refused > 0 && peak(D0) > 155 && all(D1).length < all(D0).length, `peak ${peak(D1).toFixed(2)} against ${peak(D0).toFixed(2)}, trades ${all(D1).length} / ${all(D0).length}, refused ${refused}`);
     const fl = d => d.closed.filter(c => c.why === 'flat'), end = d => Math.max(...all(d).map(x => x.xt || x.et));

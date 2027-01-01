@@ -1,0 +1,26 @@
+# The test suites on synthetic data, for every push and pull request. Read-only: no secrets, nothing is published.
+name: Tests
+on:
+  push:
+    branches-ignore: ['dependabot/**']
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      # the browser suites drive the Chrome that is already on the runner
+      - run: pip install playwright==1.66.1
+      - run: node tests/all.mjs

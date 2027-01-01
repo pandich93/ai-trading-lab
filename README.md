@@ -248,7 +248,7 @@ For research and education only. **Not financial advice.** Indicators, signals, 
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). If Pandich Lab saved you from a bad strategy, a ⭐ helps the next trader find it.
+Bug reports, ideas and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). Found a vulnerability? Please follow [SECURITY.md](SECURITY.md). If Pandich Lab saved you from a bad strategy, a ⭐ helps the next trader find it.
 
 ## License
 

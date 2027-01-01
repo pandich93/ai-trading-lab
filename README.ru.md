@@ -205,7 +205,7 @@ Panda работает через твой собственный Claude:
 
 ## Участие
 
-Баги, идеи и pull request’ы приветствуются — см. [CONTRIBUTING.md](CONTRIBUTING.md). Если Pandich Lab уберёг тебя от плохой стратегии, ⭐ поможет следующему трейдеру его найти.
+Баги, идеи и pull request’ы приветствуются — см. [CONTRIBUTING.md](CONTRIBUTING.md) и [кодекс поведения](CODE_OF_CONDUCT.md). Об уязвимости пишите по [SECURITY.md](SECURITY.md). Если Pandich Lab уберёг тебя от плохой стратегии, ⭐ поможет следующему трейдеру его найти.
 
 ## Лицензия
 

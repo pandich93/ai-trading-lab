@@ -1,0 +1,47 @@
+name: "Installation or first run did not work · Не получилось установить или запустить"
+description: "The installer, the first-run wizard, Claude sign-in or the first chart · Установщик, мастер первого запуска, вход в Claude или первый график"
+title: "Install: "
+labels: ["install"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Three short answers are enough. English, Russian or Uzbek, as you like.
+        Достаточно трёх коротких ответов. Можно на русском, английском или узбекском.
+  - type: input
+    id: os
+    attributes:
+      label: "System · Система"
+      description: "Windows or macOS and its version · Windows или macOS и версия"
+      placeholder: "Windows 11"
+    validations:
+      required: true
+  - type: dropdown
+    id: step
+    attributes:
+      label: "Where did it stop · На каком шаге остановилось"
+      options:
+        - "Download · Скачивание"
+        - "Windows or macOS blocked the installer · Система заблокировала установщик"
+        - "Installation · Установка"
+        - "The app does not open · Программа не открывается"
+        - "First-run wizard · Мастер первого запуска"
+        - "Claude sign-in · Вход в Claude"
+        - "MetaTrader 5 connection · Подключение MetaTrader 5"
+        - "The chart is empty · График пустой"
+        - "Something else · Другое"
+    validations:
+      required: true
+  - type: textarea
+    id: screen
+    attributes:
+      label: "What did you see on the screen · Что было на экране"
+      description: "The text of the error or a screenshot. Hide account numbers and keys · Текст ошибки или скриншот. Скройте номера счетов и ключи"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: "Diagnostics · Диагностика"
+      description: "If the app opens: Settings → Copy diagnostics, paste here. Home path, user name, tokens and account number are masked · Если программа открывается: «Настройки» → «Скопировать диагностику», вставьте сюда. Путь, имя пользователя, токены и номер счёта скрыты"
+      render: text

@@ -1,1 +1,6 @@
+# blank issues stay on: "Report a problem" in the app opens one with the text already filled in
 blank_issues_enabled: true
+contact_links:
+  - name: "Security problem · Уязвимость"
+    url: https://github.com/pandich93/ai-trading-lab/security/policy
+    about: "Please do not write about it in a public issue · Пожалуйста, не пишите о ней в открытом обращении"

@@ -1,0 +1,32 @@
+name: "Bug · Ошибка"
+description: "Something works wrong · Что-то работает неправильно"
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: "What did you do · Что вы делали"
+      description: "Step by step, with the symbol and the timeframe if it is about a chart · По шагам; если дело в графике, укажите символ и таймфрейм"
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: "What happened, and what did you expect · Что получилось и чего вы ждали"
+      description: "The text on the screen or a screenshot. Hide account numbers and keys · Текст на экране или скриншот. Скройте номера счетов и ключи"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "System and Pandich Lab version · Система и версия Pandich Lab"
+      placeholder: "Windows 11, 0.3.1"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: "Diagnostics · Диагностика"
+      description: "Settings → Copy diagnostics, paste here (private data is masked) · «Настройки» → «Скопировать диагностику», вставьте сюда (личные данные скрыты)"
+      render: text
