@@ -38,7 +38,7 @@ MOCK=1 npm start        # синтетические данные / synthetic da
 
 ## Тесты / Tests
 ```bash
-pip install playwright        # браузерные тесты, нужен установленный Google Chrome / browser suites, Google Chrome must be installed
+pip install playwright numpy  # для тестов на Python; браузерным нужен установленный Google Chrome / for the Python suites; the browser ones need Google Chrome
 node tests/all.mjs            # все наборы на синтетических данных, около 10 минут / every suite on synthetic data, about 10 minutes
 node tests/all.mjs --only day # один раздел / one part
 ```
