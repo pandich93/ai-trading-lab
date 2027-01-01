@@ -6,11 +6,12 @@
 //   9:30–9:45 New York  the opening range forms; Алерты: the opening bell
 //   after 9:45          Сканер + Вход: the first closed 5-minute bar above the range high
 //   on a trigger        Новости → Вход → Выход → Машина времени → Бюджет → Риск → Брокер → Алерты (stop, target, flat by 15:55)
-//   on a schedule       Новости (15 min), Аналитик (daily, SEC), Трекер Пелоси (30 min, House Clerk)
+//   on a schedule       Новости (15 min), Аналитик (COT on Wednesday and Friday, SEC daily for stocks), Трекер Пелоси (30 min, House Clerk)
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import * as DT from './daytrade.mjs';
+import * as COT from './cot.mjs';
 import { parseRss, NEWS_FEEDS } from './desk.mjs';
 
 export const AGENTS = ['scanner', 'news', 'entry', 'exit', 'timemachine', 'budget', 'risk', 'broker', 'alerts', 'analyst', 'pelosi'];
@@ -40,9 +41,12 @@ export function createDayOffice(D) {
   const file = path.join(D.dir, 'office.json'), logFile = path.join(D.dir, 'office.log.jsonl');
   const fresh = cfg => ({ v: 1, cfg, state: 'paused', created: D.now(), account: { start: cfg.budget, balance: cfg.budget }, positions: [], closed: [], day: { date: '', entries: [], orders: 0, pnl: 0 }, mk: {}, agents: {}, log: [],
     setups: [], tickets: [], alerts: { rang: {} }, news: { at: 0, items: [], seen: {}, err: {} }, pelosi: { at: 0, list: [], seen: {}, err: null }, analyst: { at: 0, rows: {}, note: '' }, equity: [], lastError: null });
-  let O; try { O = JSON.parse(fs.readFileSync(file, 'utf8')); O.cfg = DT.normConfig(O.cfg); } catch { O = fresh(DT.normConfig({})); }
+  let O; try { O = JSON.parse(fs.readFileSync(file, 'utf8')); O.cfg = DT.normConfig(O.cfg); if (!O.cfg.stocks.length) O.analyst = { at: 0, rows: {}, note: '' }; } catch { O = fresh(DT.normConfig({})); }
   const sinks = new Set(), push = (kind, obj) => { for (const s of sinks) { try { s(kind, obj); } catch { /* closed */ } } };
   const save = () => { O.updated = D.now(); try { fs.writeFileSync(file, JSON.stringify(O)); } catch (e) { console.log(`dayoffice: cannot save: ${e.message}`); } };
+  // COT reports: their own file, so the history survives a reset of the account
+  const cotFile = path.join(D.dir, 'cot.json'); let C = { v: 1, at: 0, err: null, rows: {}, full: {} }, cotBusy = false;
+  try { const x = JSON.parse(fs.readFileSync(cotFile, 'utf8')); if (x && x.rows && typeof x.rows === 'object') C = { v: 1, at: +x.at || 0, err: x.err || null, rows: x.rows, full: x.full || {} }; } catch { /* the first run */ }
   let busy = false, quotes = {}, quotesAt = 0, tickers = null;
 
   function emit(agent, state, text, extra = {}) {
@@ -177,11 +181,31 @@ export function createDayOffice(D) {
     } catch (e) { const msg = String(e.message || e).slice(0, 120); if (P.err !== msg) emit('pelosi', 'warn', `Индекс Палаты недоступен: ${msg}`, { quiet: !!P.err }); P.err = msg; }
   }
 
+  // ───── Аналитик: COT. Runs beside the loop: a slow site never holds up a stop or an entry, and no trading rule reads the result
+  async function cotTick(now) {
+    if (cotBusy || (D.mock && !D.cot) || !COT.due(C, O.cfg.markets, now)) return;
+    cotBusy = true; C.at = now; const errs = [], fresh = new Set();
+    try {
+      for (const q of COT.requests(C, O.cfg.markets, now)) {
+        try { for (const c of COT.merge(C, COT.parseApi(q.set, await D.fetchText(q.url, {}, 60000)), now, true)) fresh.add(c); }
+        catch (e) {
+          console.log(`dayoffice: cot: ${e.message}; trying the text file`);
+          try { for (const c of COT.merge(C, COT.parseText(q.set, await D.fetchText(COT.textUrl(q.set), {}, 60000), q.codes), now)) fresh.add(c); }
+          catch { errs.push(String(e.message || e).slice(0, 120)); }
+        }
+      }
+      const was = C.err; C.err = errs[0] || null;
+      try { fs.writeFileSync(`${cotFile}.tmp`, JSON.stringify(C)); fs.renameSync(`${cotFile}.tmp`, cotFile); } catch (e) { console.log(`dayoffice: cannot save cot: ${e.message}`); }
+      const text = fresh.size ? COT.line(COT.table(C, O.cfg.markets).filter(r => COT.legsOf(r.symbol).some(l => fresh.has(l.code)))) : '';
+      if (text) emit('analyst', 'ok', text); else if (C.err && C.err !== was) emit('analyst', 'warn', `CFTC недоступна: ${C.err}`, { quiet: true });
+      push('state', view());
+    } finally { cotBusy = false; }
+  }
   // ───── Аналитик: quarters from SEC companyfacts, once a day (the SEC asks every client to name itself)
   async function analystTick(now) {
     const A = O.analyst; A.at = now;
     const list = O.cfg.stocks;
-    if (!list.length) { A.note = 'У валют, золота и биткоина нет отчётности в SEC. Добавьте тикеры акций США в настройках офиса, и я буду читать их квартальные отчёты'; return emit('analyst', 'idle', A.note, { quiet: true }); }
+    if (!list.length) { A.note = ''; A.rows = {}; return; } // no stocks: COT only
     if (!O.cfg.sec_user_agent) { A.note = 'SEC отвечает только клиентам, которые назвали себя: укажите «Имя и почту для SEC» в настройках офиса'; return emit('analyst', 'warn', A.note, { quiet: true }); }
     if (D.mock) return;
     const h = { 'user-agent': O.cfg.sec_user_agent, accept: 'application/json' };
@@ -288,6 +312,7 @@ export function createDayOffice(D) {
       if (now - O.news.at > NEWS_MS) await newsTick(now).catch(e => emit('news', 'warn', `Новости: ${e.message}`, { quiet: true }));
       if (now - O.pelosi.at > PTR_MS) await pelosiTick(now);
       if (now - O.analyst.at > FACTS_MS) await analystTick(now);
+      cotTick(now).catch(e => console.log(`dayoffice: cot: ${e.message}`));
       let changed = false;
       for (const sym of O.cfg.markets) {
         try { if (await marketTick(sym, now, c, td)) changed = true; }
@@ -313,7 +338,7 @@ export function createDayOffice(D) {
       markets: O.cfg.markets.map(s => { const m = mkOf(s); return { symbol: s, status: m.status || null, phase: m.phase || '', reason: m.reason || '', note: m.note || '', done: !!m.done, or: m.or || null, level: m.level ?? null, last: m.last || null, trigger: m.trigger || null, daily: m.daily || null, plan: m.plan || null, sizing: m.sizing || null, risk: m.risk || null, error: m.error || null, digits: m.tick ? Math.round(-Math.log10(m.tick)) : null, price: priceOf(s)?.bid ?? null, chg: priceOf(s)?.chg ?? null }; }),
       positions: O.positions, closed: O.closed.slice(0, 60), stats: stats(), agents: O.agents, log: O.log.slice(-200), setups: O.setups.slice(0, 40), tickets: O.tickets.filter(t => t.status === 'ready'),
       tm: O.tm || null, news: { at: O.news.at, items: O.news.items.slice(0, 25), err: Object.keys(O.news.err).length }, pelosi: { at: O.pelosi.at, list: O.pelosi.list.slice(0, 8), err: O.pelosi.err, member: O.cfg.member },
-      analyst: { note: O.analyst.note, rows: O.analyst.rows }, equity: O.equity.slice(-600), lastError: O.lastError, mock: !!D.mock };
+      analyst: { note: O.analyst.note, rows: O.analyst.rows, cot: { rows: COT.table(C, O.cfg.markets).map(r => ({ ...r, stale: COT.stale(r.date, now) })), err: C.err, at: C.at } }, equity: O.equity.slice(-600), lastError: O.lastError, mock: !!D.mock };
   }
   // the office's wall screen: today's 5-minute bars of one market with the opening range, the position and today's trades
   async function chart(sym) {
@@ -347,7 +372,7 @@ export function createDayOffice(D) {
         const held = O.positions.find(x => !cfg.markets.includes(x.symbol)); if (held) throw new Error(`Сначала закройте позицию по ${held.symbol}: рынок с открытой позицией убрать нельзя`);
         O.cfg = cfg; if (mkChanged) { for (const s of Object.keys(O.mk)) if (!cfg.markets.includes(s)) delete O.mk[s]; O.day.scanned = false; }
         if (!O.closed.length && !O.positions.length) O.account = { start: cfg.budget, balance: cfg.budget };
-        O.analyst.at = 0; O.pelosi.at = 0;
+        O.analyst.at = 0; O.pelosi.at = 0; if (mkChanged) C.at = 0;
         emit('budget', 'ok', `Правила обновлены: бюджет ${usd(cfg.budget)}, убыток на сделку ${usd(cfg.max_loss_per_trade_usd)}, в день ${usd(cfg.max_daily_loss_usd)}, входов в день ${cfg.max_trades_per_day}, цель ${cfg.target}, ${cfg.allow_margin ? 'плечо разрешено' : 'без плеча'}, подтверждение ${cfg.confirm === 'manual' ? 'вручную' : 'авто (бумага)'}`); save();
       }
       else if (sub === 'reset') { const cfg = O.cfg, st = O.state; O = fresh(cfg); O.state = st; quotes = {}; emit('budget', 'ok', `Счёт начат заново: ${usd(cfg.budget)}`); save(); }

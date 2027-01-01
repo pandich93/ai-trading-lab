@@ -2,7 +2,7 @@
 """«Дейтрейдеры» in the browser (MOCK data): python3 tests/day/ui.py [--chrome PATH] [--shots DIR]
 The office state is seeded from the author's example day (tests/day/office.mjs --seed): a paper position, the Time Machine, a setup;
 then a second run with a ticket that waits for «да». Checks the rail section, the pixel office, the tables and the rules dialog."""
-import asyncio, os, subprocess, sys, tempfile, time, urllib.request
+import asyncio, datetime, json, os, subprocess, sys, tempfile, time, urllib.request
 from playwright.async_api import async_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 arg = lambda k, d=None: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
@@ -10,10 +10,11 @@ CHROME, SHOTS = arg('--chrome', '/usr/bin/google-chrome'), arg('--shots')
 ok = []
 def check(name, cond, msg=''):
     ok.append(bool(cond)); print(('✓' if cond else '✗'), name, '—', msg)
-if not os.path.exists(os.path.join(ROOT, 'tests/day/fixtures/TSLA-60d5m.json.gz')): print('skipped: no tests/day/fixtures'); sys.exit(0)  # see tests/README.md
 def serve(mode, port):
     home = tempfile.mkdtemp()
     subprocess.run(['node', os.path.join(ROOT, 'tests/day/office.mjs'), '--seed', os.path.join(home, 'data', 'dayoffice')] + ([mode] if mode else []), check=True)
+    d0 = datetime.date(2026, 12, 21); row = lambda i: [str(d0 - datetime.timedelta(days=7 * (119 - i))), 1000, 400 + i, 500, 300, 100]
+    json.dump({'v': 1, 'at': 0, 'err': None, 'full': {'088691': 1, '099741': 1, '133741': 1}, 'rows': {'088691': [['2026-12-14', 364820, 132002, 24373], ['2026-12-21', 370718, 129294, 23643]], '099741': [row(i) for i in range(120)], '133741': [row(i) for i in range(60, 120)]}}, open(os.path.join(home, 'data', 'dayoffice', 'cot.json'), 'w'))
     srv = subprocess.Popen(['node', 'server.mjs'], cwd=ROOT, env={**os.environ, 'PORT': str(port), 'QL_HOME': home, 'MT5': '0', 'MOCK': '1', 'QL_PYTHON': '/bin/false', 'CLAUDE_BIN': '/bin/false'}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(60):
         try: urllib.request.urlopen(f'http://127.0.0.1:{port}/api/config'); break
@@ -85,6 +86,15 @@ async def main():
             check('and back', await pg.evaluate("!document.getElementById('dtPanel').classList.contains('hidden') && document.getElementById('dkPanel').classList.contains('hidden')"))
             await pg.click('[data-nav="chart"]'); await pg.wait_for_timeout(400)
             check('График closes the office', await pg.evaluate("document.getElementById('dtPanel').classList.contains('hidden') && document.querySelector('[data-nav=chart]').classList.contains('on')"))
+            # COT in the Analyst's card (a stored history: no network in this test)
+            await pg.evaluate("document.querySelector('[data-nav=day]').click()"); await pg.wait_for_timeout(900)
+            ct = await pg.evaluate("[...document.querySelectorAll('#dtCot tbody tr')].map(x => x.textContent.replace(/\\s+/g, ' ').trim())")
+            check('COT table: gold, euro and bitcoin with the place and the dates', len(ct) == 3 and 'XAUUSD' in ct[0] and '+28.5%' in ct[0] and 'мало данных' in ct[0] and '21.12.26' in ct[0] and 'выход 23.12.26' in ct[0] and '-1.0за неделю -1.0' in ct[0] and '100крайность' in ct[1] and 'управляющие' in ct[1], str(ct))
+            an = await pg.evaluate("document.getElementById('dtAn').textContent")
+            check('COT is marked as background; no request for tickers', 'Справка, не сигнал' in an and 'Добавьте тикеры' not in an, an[-160:])
+            wd = await pg.evaluate("(() => { const t = document.getElementById('dtCot'), c = t.closest('.dk-card'); const s = getComputedStyle(c); return [t.scrollWidth, c.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)]; })()")
+            check('the table fits its card', wd[0] <= wd[1], str(wd))
+            if SHOTS: await pg.evaluate("document.getElementById('dtCot').closest('.dk-card').scrollIntoView()"); await pg.screenshot(path=os.path.join(SHOTS, 'day-cot.png'))
             check('no page errors', not errs, str(errs[:3]))
             await b.close()
         finally: srv.terminate()

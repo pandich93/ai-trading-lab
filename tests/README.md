@@ -65,10 +65,11 @@ Section rail, Panda on the right (resize from its left edge), timeframe shortcut
 - `run.mjs`: off by default; the PC-only switch; same-subnet, Host and Origin checks; one-time code (5 tries, one use); the short list of routes; the token stored as a hash; a restart; revoking cuts live streams; Telegram `/status` on a stand-in API (owner only, private chat, fresh messages, pause for «Найти чат»).
 - `ui.py`: 390 px, touch — code on the PC, sign-in, timeframes, symbols, indicators, a Panda turn with a real `run` (`fake-claude.sh`), a connection lost mid-turn, alerts, «ПК не в сети» and back, no horizontal scroll, button sizes, English without Russian leftovers, the offline shell on a secure address. Chrome, not Safari.
 
-## Day Traders office — `node tests/day/run.mjs`, `node tests/day/office.mjs`, `python3 tests/day/ui.py`
+## Day Traders office — `node tests/day/run.mjs`, `node tests/day/office.mjs`, `node tests/day/cot.mjs`, `python3 tests/day/ui.py`
 The office «Дейтрейдеры» is a port of the day-trader-skill project (MIT, Jake Schincariol); its test data (a stock's quotes, an extract of the House index) is not redistributed here, so without `tests/day/fixtures/` `run.mjs` and `office.mjs` say «skipped».
 - `run.mjs`: the rules against the numbers the author publishes for his example day (TSLA, 2026-10-19): the opening range and the trigger bar, the volume check, the stop and the targets, the Time Machine (same seed, same odds as CPython's `random`), the budget's four limits and its refusals, every block of the risk check, the alerts, the daily setups, the news tags, the House index.
 - `office.mjs`: the office loop on that day with a moving clock: the pipeline step by step, the paper fill, exit at the target / the stop / the flat-by time, a ticket that waits for «да», the daily limits, one entry per market a day.
+- `cot.mjs`: the CFTC's COT reports: shares worked out by hand from real rows, USDJPY turned over, crosses, the place in three years, the schedule, the spare text files, the site down, and the same trades with COT, without it and with the opposite numbers.
 - `ui.py`: the section in the browser (MOCK): rail, the pixel office, the tables, the rules dialog, a ticket (`--shots DIR` saves pictures).
 
 ## Tested ideas — `node tests/ideas/run.mjs`, `python3 tests/ideas/ui.py`

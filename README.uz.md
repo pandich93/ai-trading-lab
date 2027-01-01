@@ -44,7 +44,7 @@ Pandich Lab — kompyuteringizda ishlaydigan dastur: chapda bo'limlar paneli, ma
 - **Bozor skaneri.** Struktura (BOS / CHoCH), olinmagan likvidlik, darajalar va jonli setaplar uchta taymfreymda, har birining xarajatlardan keyingi tarixi bilan.
 - **Internetdan strategiyalar.** Panda e'lon qilingan qoidalarni topadi, sahifalarni o'qiydi, ma'lumotlaringizda tekshiradi va havolalarni beradi (Sozlamalarda o'chiriladi).
 - **Tekshirilgan g'oyalar.** Har bir to'liq tekshiruv natijasi saqlanadi; o'sha g'oyani yana so'rasangiz, Panda avvalgi natijadan boshlaydi.
-- **«Dey-treyderlar» ofisi.** O'n bitta agent [day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill) ochiq loyihasi qoidalari bo'yicha virtual hisobda savdo qiladi. Bu o'quv ofisi: 2018–2026 tarixida bu qoidalar xarajatlardan keyin zararda.
+- **«Dey-treyderlar» ofisi.** O'n bitta agent [day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill) ochiq loyihasi qoidalari bo'yicha virtual hisobda savdo qiladi. Bu o'quv ofisi: 2018–2026 tarixida bu qoidalar xarajatlardan keyin zararda. Tahlilchi oltin, bitkoin va valyutalar bo'yicha COT (CFTC) hisobotlaridan fondlar pozitsiyasini ko'rsatadi: bu ma'lumot, signal emas.
 - **Backtestdan tashqari tekshiruvlar:** muallif misollari bilan solishtirish, boshqa simvol va taymfreymlarda ko'chiriluvchanlik, qayta chizish (repaint) tekshiruvi, qog'ozda forward-test.
 
 Imkoniyatlar:

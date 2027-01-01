@@ -215,9 +215,19 @@
     const N = view.news, L = N.items.slice(0, 12);
     $('dtNews').innerHTML = (L.map(h => `<div class="dt-news"><span class="muted dk-small" data-noi18n>${utc(h.t)} · ${esc(h.symbols.join(', '))} · ${esc(h.source || '')}</span><div data-noi18n>${esc(h.title)}</div>${h.tags.length ? `<div class="dt-tags">${h.tags.map(t => `<span class="dk-chip na">${esc(T(t))}</span>`).join('')}</div>` : ''}</div>`).join('') || `<div class="muted dk-small">${T(view.mock ? 'В демо-режиме ленты не читаются.' : 'Свежих заголовков по рынкам офиса нет.')}</div>`) + `<div class="muted dk-small">${T('Заголовок это повод проверить, а не факт.')}</div>`;
   }
+  function cot(c) {
+    if (!c) return '';
+    const sg = x => (x === null || x === undefined ? '—' : `${x > 0 ? '+' : ''}${x.toFixed(1)}`), R = c.rows || [], L = R.filter(r => Number.isFinite(r.net)), none = R.filter(r => r.none).map(r => r.symbol), day = d => String(d).slice(2).split('-').reverse().join('.');
+    const row = r => `<tr title="${esc(T(r.group === 'metal' ? 'Фонды: группа Managed Money' : 'Фонды: группа Leveraged Funds'))}"><td data-noi18n><b>${esc(r.symbol)}</b>${r.cur ? ` ${esc(r.cur)}` : ''}</td><td data-noi18n>${sg(r.net)}%${r.managers === null ? '' : `<div class="muted dk-small">${T('управляющие')} ${sg(r.managers)}%</div>`}</td><td data-noi18n>${sg(r.dPrev)}<div class="muted dk-small">${T('за неделю')} ${sg(r.dWeek)}</div></td><td>${r.place === null ? `<span class="muted">${T(r.full ? 'мало данных' : 'история ещё не загружена')}</span>` : `<span data-noi18n>${r.place}</span>${r.extreme ? `<div><span class="dk-chip na">${T('крайность')}</span></div>` : ''}`}</td><td data-noi18n>${day(r.date)}<div class="muted dk-small" title="${esc(T('По расписанию CFTC, в праздники позже'))}">${T('выход')} ${day(r.released)}</div>${r.stale ? `<div class="dk-small dk-tag-bad">${T('устарел')}</div>` : ''}</td></tr>`;
+    return (c.err ? `<div class="dk-tag-bad">${T('CFTC недоступна')}: <span data-noi18n>${esc(c.err)}</span></div>` : '')
+      + (L.length ? `<table class="dk-tbl dt-sm" id="dtCot"><thead><tr><th>${T('Рынок')}</th><th>${T('Фонды')}</th><th title="${esc(T('К прошлому отчёту и к отчёту неделю назад, в процентных пунктах'))}">${T('Изменение')}</th><th>${T('За 3 года')}</th><th>${T('Позиции на')}</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>`
+        : `<div class="muted dk-small">${T(view.mock ? 'В демо-режиме отчёты COT не читаются.' : view.state === 'running' ? 'Отчёт COT ещё не загружен.' : 'Отчёты COT загрузятся, когда офис работает.')}</div>`)
+      + (none.length ? `<div class="muted dk-small">${T('Нет отчёта COT')}: <span data-noi18n>${esc(none.join(', '))}</span></div>` : '')
+      + `<div class="muted dk-small">${T('COT, CFTC: чистая позиция фондов во фьючерсах, % открытого интереса. Место: 0 — самая низкая за 3 года, 100 — самая высокая. Выходит в среду и пятницу после 15:30 Нью-Йорка.')} ${L.some(r => r.inv) ? T('Для пар с долларом впереди знак перевёрнут.') : ''} <b>${T('Справка, не сигнал: на входы не влияет.')}</b></div>`;
+  }
   function analyst() {
     const a = view.analyst, rows = Object.entries(a.rows || {});
-    $('dtAn').innerHTML = (a.note ? `<div class="muted dk-small">${esc(T(a.note))}</div>` : '') + rows.map(([s, r]) => r.error ? `<div class="dk-small" data-noi18n><b>${esc(s)}</b>: ${esc(T(r.error))}</div>` : `<div class="dt-news"><b data-noi18n>${esc(s)} · ${esc(r.name || '')}</b><table class="dk-tbl dt-sm"><thead><tr><th>${T('Квартал до')}</th><th>${T('Выручка, млрд')}</th><th>${T('г/г')}</th><th>EPS</th></tr></thead><tbody>${(r.quarters || []).map(q => `<tr data-noi18n><td>${esc(q.end)}</td><td>${Number.isFinite(q.revenue) ? (q.revenue / 1e9).toFixed(2) : '—'}</td><td class="${q.revenue_yoy > 0 ? 'pos' : q.revenue_yoy < 0 ? 'neg' : ''}">${q.revenue_yoy === null || q.revenue_yoy === undefined ? '—' : (q.revenue_yoy >= 0 ? '+' : '') + q.revenue_yoy + '%'}</td><td>${q.eps ?? '—'}</td></tr>`).join('')}</tbody></table></div>`).join('');
+    $('dtAn').innerHTML = cot(a.cot) + (a.note ? `<div class="muted dk-small">${esc(T(a.note))}</div>` : '') + rows.map(([s, r]) => r.error ? `<div class="dk-small" data-noi18n><b>${esc(s)}</b>: ${esc(T(r.error))}</div>` : `<div class="dt-news"><b data-noi18n>${esc(s)} · ${esc(r.name || '')}</b><table class="dk-tbl dt-sm"><thead><tr><th>${T('Квартал до')}</th><th>${T('Выручка, млрд')}</th><th>${T('г/г')}</th><th>EPS</th></tr></thead><tbody>${(r.quarters || []).map(q => `<tr data-noi18n><td>${esc(q.end)}</td><td>${Number.isFinite(q.revenue) ? (q.revenue / 1e9).toFixed(2) : '—'}</td><td class="${q.revenue_yoy > 0 ? 'pos' : q.revenue_yoy < 0 ? 'neg' : ''}">${q.revenue_yoy === null || q.revenue_yoy === undefined ? '—' : (q.revenue_yoy >= 0 ? '+' : '') + q.revenue_yoy + '%'}</td><td>${q.eps ?? '—'}</td></tr>`).join('')}</tbody></table></div>`).join('');
   }
   function pelosi() {
     const p = view.pelosi, L = p.list || [];
@@ -315,7 +325,7 @@
           <label>${T('Имя и почта для SEC (уходит в SEC как User-Agent)')}</label>${txt('dtSec', c.sec_user_agent, 'Name name@example.com')}
           <label>${T('Фамилия члена Палаты')}</label>${txt('dtMember', c.member, 'pelosi')}
         </div>
-        <p class="vd-hint">${T('У валют, золота и биткоина нет отчётов в SEC, а отчёты Палаты касаются акций. Эти два агента работают по расписанию и на входы не влияют.')}</p>
+        <p class="vd-hint">${T('По золоту, биткоину и валютам Аналитик сам читает отчёты COT. Тикеры и почта нужны только для квартальных отчётов компаний США. На входы оба агента не влияют.')}</p>
       </div>
       <div class="ind-f"><span class="dk-ferr" id="dtSetErr" data-noi18n></span><span class="sp"></span><button class="ind-btn" data-a="close">${T('Отмена')}</button><button class="ind-btn pri" data-a="save">${T('Сохранить')}</button></div>`;
     const q = id => dlg.querySelector('#' + id), n = id => Number(q(id).value);

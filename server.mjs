@@ -2742,7 +2742,7 @@ const DAY = createDayOffice({
   dir: path.join(DATA_DIR, 'dayoffice'), now: () => Date.now(), mock: CFG.mock,
   bars: (s, tf, n) => getBars(s, tf, n, true, VAL_MAX_BARS), quotes: s => getQuotes(s, 2000), spec: (s, p) => dkSpec(s, p), digits: (s, p) => digitsFor(s, p),
   telegram: async t => { if (tg().token && tg().chatId) await tgSend(t); },
-  fetchText: async (u, h = {}) => { const r = await fetch(u, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'Mozilla/5.0 PandichLab/dayoffice', ...h } }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); },
+  fetchText: async (u, h = {}, ms = 15000) => { const r = await fetch(u, { signal: AbortSignal.timeout(ms), headers: { 'user-agent': 'Mozilla/5.0 PandichLab/dayoffice', ...h } }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); },
   fetchBuf: async u => { const r = await fetch(u, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'Mozilla/5.0 PandichLab/dayoffice' } }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return Buffer.from(await r.arrayBuffer()); },
 });
 DAY.start(Number(process.env.QL_DESK_MS) > 0 ? Number(process.env.QL_DESK_MS) : 5000);
