@@ -4,6 +4,8 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
+    # the Pine engine is updated by hand: its numbers are compared on tests/pine/run.mjs, which needs Binance data
+    ignore: [{ dependency-name: pinets }]
     groups:
       server: { patterns: ["*"], update-types: [minor, patch] }
   - package-ecosystem: npm
