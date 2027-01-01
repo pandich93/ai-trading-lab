@@ -23,7 +23,7 @@ function run(f) {
   });
 }
 const last = r => r.out.trim().split('\n').pop().slice(0, 100), queue = [...list], failed = [], skipped = [];
-await Promise.all(Array.from({ length: jobs }, async () => { for (let f; (f = queue.shift());) { const r = await run(f); const sk = r.ok && /^skipped/.test(last(r)); console.log(`${sk ? '–' : r.ok ? '✓' : '…'} ${f} (${r.s} s) ${last(r)}`); if (sk) skipped.push(f); else if (!r.ok) failed.push(r); } }));
+await Promise.all(Array.from({ length: jobs }, async () => { for (let f; (f = queue.shift());) { const r = await run(f); const sk = r.ok && /^skipped/.test(last(r)); console.log(`${sk ? '–' : r.ok ? '✓' : '…'} ${f} (${r.s} s) ${last(r)}`); if (sk) skipped.push(f); else if (!r.ok) { failed.push(r); for (const l of r.out.split('\n').filter(x => /^(✗|FAIL)/.test(x)).slice(0, 5)) console.log(`    ${l.slice(0, 260)}`); } } }));
 const bad = [];
 for (const r of failed) { const again = await run(r.f); console.log(`${again.ok ? '✓' : '✗'} ${r.f}: ${again.ok ? 'passed on the second run' : 'failed twice'}`); if (!again.ok) { bad.push(r.f); console.log(again.out.trim().split('\n').slice(-40).join('\n')); } }
 for (const f of left) console.log(`– ${f}: not run, ${SKIP[f]}`);

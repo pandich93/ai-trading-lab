@@ -23,4 +23,4 @@ jobs:
       - run: npm ci
       # the browser suites drive the Chrome that is already on the runner
       - run: pip install playwright==1.66.1 numpy==2.6.0
-      - run: node tests/all.mjs
+      - run: node tests/all.mjs --jobs 2
