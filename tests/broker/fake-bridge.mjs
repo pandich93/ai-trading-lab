@@ -33,10 +33,14 @@ function handle(q) {
       const r = { t: [], o: [], h: [], l: [], c: [], rv: [], tv: [], sp: [], pt: 0.01, maxbars: 100000 };
       let p = s[2];
       for (let i = n - 1; i >= 0; i--) { const t = now - i * step, d = Math.sin(t / 7919) * s[2] * 0.002; const o = p, c = s[2] + d; r.t.push(t + a.off); r.o.push(o); r.c.push(c); r.h.push(Math.max(o, c) + s[2] * 0.0005); r.l.push(Math.min(o, c) - s[2] * 0.0005); r.rv.push(0); r.tv.push(100); r.sp.push(20); p = c; }
+      // a test sets its own candles: {"flat": 2000, "bars": {"XAUUSDm": {"<UTC open time>": [o, h, l, c]}}, "norates": true}
+      const st = state();
+      if (st.norates) return err('no history');
+      if (st.flat) for (let i = 0; i < r.t.length; i++) { const x = (st.bars || {})[q.symbol]?.[r.t[i] - a.off] || [st.flat, st.flat + 0.5, st.flat - 0.5, st.flat]; [r.o[i], r.h[i], r.l[i], r.c[i]] = x; }
       return ok(r);
     }
     case 'info': { const s = a.syms.find(x => x[0] === q.symbol); return s ? ok({ name: s[0], digits: 2, point: 0.01, spread: 20 }) : err('NOSYM ' + q.symbol); }
-    case 'ticks': return ok((q.symbols || []).map(n => a.syms.find(x => x[0] === n)).filter(Boolean).map(s => ({ name: s[0], bid: s[2], ask: s[2] + 0.2, last: 0, time: Math.floor(Date.now() / 1000) + a.off })));
+    case 'ticks': return ok((q.symbols || []).map(n => a.syms.find(x => x[0] === n)).filter(Boolean).map(s => { const t = state().tick?.[s[0]]; return t ? [s[0], s[1], t] : s; }).map(s => ({ name: s[0], bid: s[2], ask: s[2] + 0.2, last: 0, time: Math.floor(Date.now() / 1000) + a.off })));
     case 'secbars': { // 1-second Bid bars; tick history starts FAKE_TICK_DAYS days back; no ticks in seconds where t % 7 = 3
       const s = a.syms.find(x => x[0] === q.symbol); if (!s) return err('NOSYM ' + q.symbol);
       if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, `secbars ${q.from} ${q.to}\n`);

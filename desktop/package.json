@@ -1,7 +1,7 @@
 {
   "name": "pandich-lab-desktop",
   "productName": "Pandich Lab",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Pandich Lab desktop app: chart + Panda AI workbench for Pine Script v6",
   "main": "main.js",
   "author": "pandich",
@@ -17,7 +17,7 @@
     "electron-updater": "6.8.11"
   },
   "devDependencies": {
-    "electron": "45.5.0",
+    "electron": "45.8.2",
     "electron-builder": "26.18.0"
   },
   "build": {

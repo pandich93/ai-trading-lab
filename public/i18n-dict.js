@@ -2377,6 +2377,8 @@ window.QL_I18N_DICT = {
   "{0}: беру {1} — {2}": ["{0}: taking {1} — {2}", "{0}: {1} ni olaman — {2}"],
   "{0}: разрешённые сетапы в разные стороны — пропускаю бар": ["{0}: allowed setups point both ways — skipping the bar", "{0}: ruxsat etilgan setaplar turli tomonga — barni o'tkazaman"],
   "Лимит вызовов Claude: {0}/{1} за час, {2}/{3} за день — доску пропускаю": ["Claude call limit: {0}/{1} per hour, {2}/{3} per day — skipping the board", "Claude chaqiruv limiti: soatiga {0}/{1}, kuniga {2}/{3} — doskani o'tkazaman"],
+  "{0}: не смог прочитать пропущенные свечи ({1}). Сделки по этому рынку пока не закрываю, попробую ещё раз.": ["{0}: could not read the missed candles ({1}). Trades on this market stay open for now, will try again.", "{0}: o'tkazib yuborilgan shamlarni o'qib bo'lmadi ({1}). Bu bozordagi bitimlar hozircha yopilmaydi, yana urinaman."],
+  "{0}: не смог прочитать пропущенные свечи ({1}). Сделку пока не закрываю, попробую ещё раз.": ["{0}: could not read the missed candles ({1}). The trade stays open for now, will try again.", "{0}: o'tkazib yuborilgan shamlarni o'qib bo'lmadi ({1}). Bitim hozircha yopilmaydi, yana urinaman."],
   "{0}: Lab был закрыт — пропущенные бары доска не разбирает, жду следующий": ["{0}: Lab was closed — the board skips the missed bars, waiting for the next", "{0}: Lab yopiq edi — doska o'tkazib yuborilgan barlarni ko'rmaydi, keyingisini kutaman"],
   "{0} {1}: ворота — торгуют {2}": ["{0} {1}: gate — trading {2}", "{0} {1}: darvoza — savdo qiladi {2}"],
   "{0} {1}: ворота — ни один разведчик не прошёл": ["{0} {1}: gate — no scout passed", "{0} {1}: darvoza — hech bir razvedkachi o'tmadi"],

@@ -11,7 +11,7 @@ ok = []
 def check(name, cond, msg=''):
     ok.append(bool(cond)); print(('✓' if cond else '✗'), name, '—', msg)
 T = lambda s, tf, **k: {'symbol': s, 'tf': tf, 'from': '2020', 'to': '2026-12', 'n': 500, 'v': 0.01, 'lo': -0.1, 'hi': 0.12, 'unit': 'R', **k}
-SEED = [{'id': 'lon', 'name': 'Пробой Лондона', 'rule': 'закрытие за диапазоном', 'words': ['london breakout'], 'at': '2026-12-22', 'source': 'отчёт', 'tests': [T('XAUUSDm', '15m', nMax=900, note='заметка'), T('EURUSDm', '15m')]},
+SEED = [{'id': 'lon', 'name': 'Пробой Лондона', 'rule': 'закрытие за диапазоном', 'words': ['london breakout'], 'at': '2026-12-22', 'source': 'отчёт', 'tests': [T('XAUUSDm', '15m', nMax=900, note='заметка'), T('GBPUSDm', '15m', note='Сделок у центра региона ≥ 30 (для решения ≥ 100); своя заметка'), T('EURUSDm', '15m')]},
         {'id': 'sq', 'name': '<b>Squeeze</b>', 'rule': 'r', 'words': [], 'at': '2026-12-25', 'tests': [T('XAUUSDm', '1h', n=196, v=0.41, pf=1.68, held={'n': 98, 'v': 2.12, 'unit': 'PF', 'ok': True})]},
         {'id': 'few', 'name': 'Silver Bullet', 'rule': 'r', 'words': [], 'at': '2026-12-20', 'tests': [T('XAUUSDm', '5m', n=81, rand=12)]}]
 home = tempfile.mkdtemp(); os.makedirs(home + '/data'); json.dump({'v': 1, 'ideas': SEED}, open(home + '/data/ideas.json', 'w'))
@@ -42,7 +42,7 @@ async def main():
         await g.click('.ti-chip[data-s=""]'); await g.click('.ti-dlg .jr-it[data-id="lon"]')
         check('Save appears only after an edit', await g.evaluate("document.getElementById('tiSave').classList.contains('hidden')"))
         await g.fill('[data-k="reason"]', 'новая причина'); await g.click('#tiSave'); await g.wait_for_timeout(300)
-        d = json.load(open(home + '/data/ideas.json'))['ideas']; check('edit is saved, numbers untouched', next(x for x in d if x['id'] == 'lon')['reason'] == 'новая причина' and len(next(x for x in d if x['id'] == 'lon')['tests']) == 2)
+        d = json.load(open(home + '/data/ideas.json'))['ideas']; check('edit is saved, numbers untouched', next(x for x in d if x['id'] == 'lon')['reason'] == 'новая причина' and len(next(x for x in d if x['id'] == 'lon')['tests']) == 3)
         await g.click('.ti-dlg .jr-it[data-id="few"]'); await g.click('#tiDel'); one = len(json.load(open(home + '/data/ideas.json'))['ideas']); await g.click('#tiDel'); await g.wait_for_timeout(300)
         check('delete asks once more, then removes', one == 3 and len(json.load(open(home + '/data/ideas.json'))['ideas']) == 2)
         await g.keyboard.press('Escape'); check('Esc closes', not await g.query_selector('.ti-dlg'))
@@ -52,6 +52,13 @@ async def main():
             left = re.findall('[А-Яа-яё]+', t); check(f'{lang}: nothing left in Russian', want in t and not left, ' '.join(left[:8]))
         if SHOTS: await en.screenshot(path=f'{SHOTS}/ideas_en.png'); await nar.screenshot(path=f'{SHOTS}/ideas_700.png')
         over = await nar.evaluate("(() => { const d = document.querySelector('.ti-dlg').getBoundingClientRect(); return d.right <= innerWidth + 1 && d.left >= 0 && document.getElementById('tiView').getBoundingClientRect().width > 300; })()"); check('700 px window: inside the screen, readable', over)
+        for lang, pg, want in (('EN', en, 'Trades at region centre'), ('UZ', uz, 'Hudud markazida')):
+            await pg.click('.ti-dlg .jr-it[data-id="lon"]'); await pg.wait_for_timeout(300)
+            t = await pg.evaluate("[...document.querySelectorAll('.ti-dlg .ti-note')].map(e => e.textContent).join('|')")
+            check(f'{lang}: the reason line the validator wrote is translated, own words stay', want in t and 'Сделок' not in t and 'своя заметка' in t, t[:90])
+        await nar.click('.ti-dlg .jr-it[data-id="lon"]'); await nar.wait_for_timeout(300)
+        gap = await nar.evaluate("(() => { const f = document.querySelector('.ti-dlg .ind-f').getBoundingClientRect(), v = document.querySelector('.ti-dlg .jr-view').getBoundingClientRect(); return [Math.round(v.bottom), Math.round(f.top)]; })()")
+        check('700 px window: the record ends above the footer, no text on text', gap[0] <= gap[1] + 1, str(gap))
         errs = g.errs + en.errs + uz.errs + nar.errs; check('no page errors', not errs, '; '.join(errs[:3]))
         await b.close()
 try: asyncio.run(main())

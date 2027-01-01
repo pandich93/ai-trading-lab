@@ -2060,10 +2060,11 @@ function dkTwinClose(w, price, why, t) { w.r = +((deskPnlOf(w, price) - deskComm
 function dkTwinStep(d, w, price) { const sl = deskTrailStop(w, price, { ...dkTwinRisk(d), trailPips: w.pips }); if (sl === null) return false; w.sl = sl; w.trailed = (w.trailed || 0) + 1; return true; }
 // closing by the clock (risk.flatAt): the moment this position is due; the time counts from the entry or from the change of the setting, whichever is later
 const dkFlatDue = (d, p) => deskFlatAfter(Math.max(p.et, d.flatSince || 0), d.cfg.risk.flatAt);
-async function dkFlat(d) {
+async function dkFlat(d, behind = new Set()) {
   if (!d.cfg.risk.flatAt) return;
-  for (const w of (d.twins || []).filter(x => x.r === null && Number.isFinite(x.last))) if (dkFlatDue(d, w) <= dkNow(d)) dkTwinClose(w, w.last, 'flat', dkNow(d));
-  for (const p of [...d.positions]) {
+  const ready = p => !behind.has(`${p.symbol}|${p.interval}`);
+  for (const w of (d.twins || []).filter(x => x.r === null && Number.isFinite(x.last) && ready(x))) if (dkFlatDue(d, w) <= dkNow(d)) dkTwinClose(w, w.last, 'flat', dkNow(d));
+  for (const p of d.positions.filter(ready)) {
     if (dkFlatDue(d, p) > dkNow(d) || (p.flatNext || 0) > dkNow(d)) continue;
     p.flatN = (p.flatN || 0) + 1; p.flatNext = p.flatN < 3 ? 0 : dkNow(d) + 300; // the broker refuses (market closed): three tries in a row, then one every 5 minutes
     if (p.flatN === 1) dkEmit(d, 'risk', 'warn', `${p.symbol}: ${d.cfg.risk.flatAt} UTC, закрываю позицию по времени`, { symbol: p.symbol, sid: p.sid });
@@ -2110,14 +2111,59 @@ async function dkSyncMT5(d) {
   }
 }
 
+// paper: stops, targets, the closing time and the trailing stop on candles; `forming` is looked at only after a break in watching
+function dkPaperBars(d, m, mk, closed, tfS, forming = null) {
+  for (const p of [...d.positions].filter(p => p.symbol === m.symbol && p.interval === m.interval)) {
+    for (const b of forming ? [...closed, forming] : closed) {
+      const live = b === forming, bt = Math.floor(b.openTime / 1000); if (bt < p.et || bt <= (p.checkedTo || 0)) continue;
+      const sh = p.side === 'short' ? (b.spread || mk.usualSpread || 0) : 0, due = dkFlatDue(d, p);
+      if (due !== null && bt >= due) { dkRecordClose(d, p, b.open + sh, 'flat', bt); break; } // the time came while nobody looked: the first price after it
+      if (live && p.trailed) break; // the stop may have moved after the low of this bar: left to the quotes
+      const x = deskBarExit(p, b, sh); if (!live) p.checkedTo = bt; // a forming bar is looked at again when it closes
+      if (x) { dkRecordClose(d, p, x.price, x.why, Math.min(bt + tfS, dkNow(d))); break; }
+      // trailing from the bar's best price, after the exit check with the old stop (which came first inside the bar is unknown)
+      if (!live && d.cfg.risk.trailPips > 0 && dkTrailPaper(d, p, p.side === 'long' ? b.high : b.low + sh, `по бару ${fmtUtc(bt)}`) && (p.side === 'long' ? b.close <= p.sl : b.close + sh >= p.sl)) {
+        // the bar went to its best price and then closed beyond the new stop: the stop was hit inside this bar, at its price
+        dkRecordClose(d, p, p.sl, 'sl', bt + tfS); break;
+      }
+    }
+  }
+}
+// paper: what happened while nobody watched (Lab closed, desk paused, PC asleep) is settled on the candles first, only then on live quotes
+const DK_AWAY = 120; // seconds without a look at the quotes
+async function dkCatchUp(d) {
+  const behind = new Set(); // markets whose candles could not be read: their trades wait, a quote alone must not book them
+  if (d.watchAt && dkNow(d) - d.watchAt < DK_AWAY) return behind;
+  const open = d.positions.concat((d.twins || []).filter(w => w.r === null));
+  for (const k of Object.keys(d.mk)) {
+    const mk = d.mk[k], m = { symbol: mk.symbol, interval: mk.interval };
+    if (!open.some(p => p.symbol === m.symbol && p.interval === m.interval)) continue;
+    try {
+      const { closed, forming } = await dkBars(d, mk, m);
+      if (!closed.length) throw new Error('нет баров');
+      const tfS = INTERVALS[m.interval] || 60;
+      dkPaperBars(d, m, mk, closed, tfS, forming);
+      dkTwinBars(d, m, mk, closed, tfS);
+    } catch (e) {
+      behind.add(k); const msg = String(e.message || e).slice(0, 200);
+      if (mk.catchError !== msg) { mk.catchError = msg; dkEmit(d, 'scanner', 'warn', `${k}: не смог прочитать пропущенные свечи (${msg}). Сделки по этому рынку пока не закрываю, попробую ещё раз.`, { symbol: m.symbol }); }
+      continue;
+    }
+    delete mk.catchError;
+  }
+  return behind;
+}
+
 // ───── paper: stop / target on live quotes
 async function dkPaperQuotes(d) {
-  const tw = (d.twins || []).filter(w => w.r === null);
-  if (!d.positions.length && !tw.length) return;
+  const behind = await dkCatchUp(d), ready = p => !behind.has(`${p.symbol}|${p.interval}`);
+  const tw = (d.twins || []).filter(w => w.r === null && ready(w));
+  if (!d.positions.length && !tw.length) { if (!behind.size) d.watchAt = dkNow(d); return behind; }
   const qs = await getQuotes([...d.positions, ...tw].map(p => p.symbol), 2000);
   const by = new Map(qs.filter(Boolean).map(q => [q.symbol, q]));
-  for (const p of [...d.positions]) {
-    const q = by.get(p.symbol); if (!q || q.error) continue;
+  let missed = behind.size > 0;
+  for (const p of d.positions.filter(ready)) {
+    const q = by.get(p.symbol); if (!q || q.error) { missed = true; continue; }
     const qq = { bid: q.bid ?? q.price, ask: q.ask ?? (q.price + (d.mk[`${p.symbol}|${p.interval}`]?.usualSpread || 0)) };
     p.last = p.side === 'long' ? qq.bid : qq.ask;
     const x = deskQuoteExit(p, qq);
@@ -2130,6 +2176,8 @@ async function dkPaperQuotes(d) {
     w.last = w.side === 'long' ? qq.bid : qq.ask;
     if (x) dkTwinClose(w, x.price, x.why, dkNow(d)); else dkTwinStep(d, w, w.side === 'long' ? qq.bid : qq.ask);
   }
+  if (!missed) d.watchAt = dkNow(d);
+  return behind;
 }
 
 // ───── the scouts' board: higher timeframes (closed bars only), the gate, one decision per closed bar of the entry timeframe
@@ -2225,23 +2273,7 @@ async function dkMarket(d, k, sim = null) {
   if (newLast <= mk.lastBar) return false;
   const gap = newLast - mk.lastBar > tf / 1000 * 1.5;
   // paper: stops / targets inside the bars that closed since the last look (quotes may have missed a spike)
-  if (d.cfg.mode !== 'mt5demo') for (const p of [...d.positions].filter(p => p.symbol === m.symbol && p.interval === m.interval)) {
-    for (const b of closed) {
-      const bt = Math.floor(b.openTime / 1000); if (bt < p.et || bt <= (p.checkedTo || 0)) continue;
-      const due = dkFlatDue(d, p);
-      if (due !== null && bt >= due) { dkRecordClose(d, p, b.open + (p.side === 'short' ? (b.spread || mk.usualSpread || 0) : 0), 'flat', bt); break; } // the time came while nobody looked: the first price after it
-      const x = deskBarExit(p, b, p.side === 'short' ? (b.spread || mk.usualSpread || 0) : 0); p.checkedTo = bt;
-      if (x) { dkRecordClose(d, p, x.price, x.why, bt + tf / 1000); break; }
-      // trailing from the bar's best price, after the exit check with the old stop (which came first inside the bar is unknown)
-      if (d.cfg.risk.trailPips > 0) {
-        const sh = p.side === 'short' ? (b.spread || mk.usualSpread || 0) : 0;
-        if (dkTrailPaper(d, p, p.side === 'long' ? b.high : b.low + sh, `по бару ${fmtUtc(bt)}`) && (p.side === 'long' ? b.close <= p.sl : b.close + sh >= p.sl)) {
-          // the bar went to its best price and then closed beyond the new stop: the stop was hit inside this bar, at its price
-          dkRecordClose(d, p, p.sl, 'sl', bt + tf / 1000); break;
-        }
-      }
-    }
-  }
+  if (d.cfg.mode !== 'mt5demo') dkPaperBars(d, m, mk, closed, tf / 1000);
   if (d.cfg.mode !== 'mt5demo') dkTwinBars(d, m, mk, closed, tf / 1000);
   dkAiShadows(d, k, closed, tf / 1000);
   const stubOpen = forming && forming.openTime === last.openTime + tf ? forming.open : last.close;
@@ -2716,7 +2748,8 @@ async function deskTick() {
       if (d.state !== 'running') continue;
       try {
         dkDay(d);
-        if (d.cfg.mode === 'mt5demo') await dkSyncMT5(d); else await dkPaperQuotes(d);
+        let behind;
+        if (d.cfg.mode === 'mt5demo') await dkSyncMT5(d); else behind = await dkPaperQuotes(d);
         if (d.state !== 'running') { dkSave(d); continue; }
         await dkUpgradeMarkets(d);
         let changed = false;
@@ -2725,7 +2758,7 @@ async function deskTick() {
           try { if (await dkMarket(d, k)) changed = true; }
           catch (e) { const msg = String(e.message || e).slice(0, 200); if (d.mk[k].error !== msg) dkEmit(d, 'scanner', 'bad', `${k}: ${msg}`); d.mk[k].error = msg; }
         }
-        await dkFlat(d);
+        await dkFlat(d, behind);
         const eq = dkEquity(d), last = d.equity[d.equity.length - 1];
         if (!last || nowS() - last[0] >= 300 || changed || Math.abs(eq - last[1]) > Math.max(1, Math.abs(last[1]) * 0.002)) { d.equity.push([nowS(), +eq.toFixed(2)]); if (d.equity.length > 5000) d.equity.splice(0, d.equity.length - 5000); }
         d.lastError = null; dkSave(d);

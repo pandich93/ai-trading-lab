@@ -12,12 +12,12 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import * as DT from './daytrade.mjs';
 import * as COT from './cot.mjs';
-import { parseRss, NEWS_FEEDS } from './desk.mjs';
+import { parseRss, NEWS_FEEDS, barExit } from './desk.mjs';
 
 export const AGENTS = ['scanner', 'news', 'entry', 'exit', 'timemachine', 'budget', 'risk', 'broker', 'alerts', 'analyst', 'pelosi'];
 export const AGENT_NAMES = { scanner: 'Сканер графиков', news: 'Новости', entry: 'Тайминг входа', exit: 'Планировщик выхода', timemachine: 'Машина времени', budget: 'Бюджет',
   risk: 'Риск-менеджер', broker: 'Исполнитель', alerts: 'Алерты', analyst: 'Аналитик отчётов', pelosi: 'Трекер Пелоси' };
-const NEWS_MS = 15 * 60e3, PTR_MS = 30 * 60e3, FACTS_MS = 24 * 3600e3, BAR_MS = 5 * 60e3;
+const NEWS_MS = 15 * 60e3, PTR_MS = 30 * 60e3, FACTS_MS = 24 * 3600e3, BAR_MS = 5 * 60e3, AWAY_MS = 120e3; // AWAY: this long without a quote = nobody was watching
 const usd = x => `$${(+x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const money = x => `${x >= 0 ? '+' : '−'}$${Math.abs(x).toFixed(2)}`;
 const pc = x => (100 * x).toFixed(1);
@@ -92,7 +92,8 @@ export function createDayOffice(D) {
   function closePos(p, price, why, now) {
     const m = mkOf(p.symbol); price = DT.roundTick(price, tickOf(m));
     const pnl = +((price - p.entry) * p.qty * p.valuePerUnit).toFixed(2), r = p.max_loss > 0 ? +(pnl / p.max_loss).toFixed(2) : null;
-    O.positions = O.positions.filter(x => x !== p); O.account.balance = +(O.account.balance + pnl).toFixed(2); O.day.pnl = +((O.day.pnl || 0) + pnl).toFixed(2);
+    O.positions = O.positions.filter(x => x !== p); O.account.balance = +(O.account.balance + pnl).toFixed(2);
+    if (DT.nyClock(now).date === O.day.date) O.day.pnl = +((O.day.pnl || 0) + pnl).toFixed(2); // a trade settled from candles of an earlier day does not spend today's limit
     const c = { id: p.id, symbol: p.symbol, qty: p.qty, entry: p.entry, exit: price, sl: p.sl, tp: p.tp, et: p.et, xt: Math.floor(now / 1000), why, net: pnl, r, max_loss: p.max_loss, date: p.date };
     O.closed.unshift(c); if (O.closed.length > 500) O.closed.length = 500;
     const su = O.setups.find(x => x.id === p.sid); if (su) Object.assign(su, { result: { why, net: pnl, r } });
@@ -101,9 +102,33 @@ export function createDayOffice(D) {
     push('trade', { kind: 'exit', trade: c });
     tg(`${pnl >= 0 ? '✅' : '🔻'} <b>${esc(p.symbol)}</b> закрыта ${WHY[why] || why} по ${f(m, price)}: <b>${money(pnl)}</b>${r === null ? '' : ` (${r}R)`}\nСчёт: ${usd(O.account.balance)}`);
   }
-  async function positionsTick(now, c) {
+  // what happened while nobody watched (Lab closed, office paused, PC asleep) is settled on the 5m candles first, only then on the quote
+  async function catchUp(now) {
+    const behind = new Set(); // their candles could not be read: a quote alone must not book them
     for (const p of [...O.positions]) {
-      const q = priceOf(p.symbol); if (q && Number.isFinite(q.bid)) p.last = q.bid;
+      const seen = p.seen || p.et * 1000; if (now - seen < AWAY_MS) continue;
+      try {
+        const bars = await D.bars(p.symbol, '5m', Math.min(20000, Math.max(220, Math.ceil((now - seen) / BAR_MS) + 5)));
+        if (!bars.length) throw new Error('нет баров');
+        const flatAt = DT.nyToUtc(p.date, DT.minOf(p.flat_by));
+        for (const b of bars) {
+          if (b.openTime < p.et * 1000 || b.openTime + BAR_MS <= seen || b.openTime > now) continue;
+          if (b.openTime >= flatAt) { closePos(p, b.open, 'flat', b.openTime); break; }
+          const x = barExit(p, b); if (x) { closePos(p, x.price, x.why === 'sl' ? 'stop' : 'target', Math.min(b.openTime + BAR_MS, now)); break; }
+        }
+        delete p.catchError;
+      } catch (e) {
+        behind.add(p.id); const msg = String(e.message || e).slice(0, 200);
+        if (p.catchError !== msg) { p.catchError = msg; emit('broker', 'warn', `${p.symbol}: не смог прочитать пропущенные свечи (${msg}). Сделку пока не закрываю, попробую ещё раз.`, { symbol: p.symbol }); }
+      }
+    }
+    return behind;
+  }
+  async function positionsTick(now, c) {
+    const behind = await catchUp(now);
+    for (const p of [...O.positions]) {
+      if (behind.has(p.id)) continue;
+      const q = priceOf(p.symbol); if (q && Number.isFinite(q.bid)) { p.last = q.bid; p.seen = now; }
       const late = p.date !== c.date || c.min >= DT.minOf(p.flat_by);
       if (Number.isFinite(p.last) && p.last <= p.sl) closePos(p, p.last, 'stop', now);
       else if (Number.isFinite(p.last) && p.last >= p.tp) closePos(p, p.last, 'target', now);
@@ -113,7 +138,7 @@ export function createDayOffice(D) {
   function place(tk, now) {
     const m = mkOf(tk.symbol), q = priceOf(tk.symbol), fill = DT.roundTick(q && q.ask > 0 ? q.ask : tk.plan.entry, tickOf(m)), qty = Number(tk.order.qty);
     const maxLoss = +(qty * (fill - tk.plan.stop) * m.spec.valuePerUnit).toFixed(2);
-    const p = { id: tk.id, sid: tk.sid, symbol: tk.symbol, side: 'long', qty, entry: fill, sl: tk.plan.stop, tp: tk.plan.target, et: Math.floor(now / 1000), valuePerUnit: m.spec.valuePerUnit, max_loss: maxLoss, flat_by: tk.plan.flat_by, date: O.day.date, last: q ? q.bid : fill };
+    const p = { id: tk.id, sid: tk.sid, symbol: tk.symbol, side: 'long', qty, entry: fill, sl: tk.plan.stop, tp: tk.plan.target, et: Math.floor(now / 1000), seen: now, valuePerUnit: m.spec.valuePerUnit, max_loss: maxLoss, flat_by: tk.plan.flat_by, date: O.day.date, last: q ? q.bid : fill };
     O.positions.push(p); O.day.entries.push({ symbol: tk.symbol, side: 'buy', max_loss: maxLoss, t: now }); O.day.orders++;
     tk.status = 'placed'; m.done = true; m.note = 'сделка открыта';
     const su = O.setups.find(x => x.id === tk.sid); if (su) su.decision = 'go';

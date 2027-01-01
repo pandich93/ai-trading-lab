@@ -61,6 +61,7 @@ MOCK data: a paper forward starts (backtest trades already sorted into post-mort
 - `run.mjs`, part 2 (stand-in MT5 bridge): an MT5 demo desk sends orders with SL, TP and its magic number, a manual close is synced back with the broker's profit and commissions, a switch to a real account pauses the desk, a new desk on a real account is refused.
 - `bridge_trade.py`: the bridge's trade commands on a stand-in MetaTrader5 module — the demo lock (a real account refuses `order` and `close`, nothing is sent), stops level, volume floored to the step, filling fallback after INVALID_FILL, positions by magic, a foreign position is not closed, deals of a position.
 - `daylimit.mjs` (about two minutes): the worst case of the day (`risk.dayWorstPct`: today's loss + open risk at the stops + the new trade) and the timed close (`risk.flatAt`, UTC): the arithmetic, a paper replay with and without them, the live clock on paper and through the stand-in MT5 bridge; both are off by default.
+- `away.mjs`: a desk that was not running — a stored position, candles that moved meanwhile, a price beyond a level at the start (stand-in bridge): the trade ends at the level or at the open after a gap, a stop before a later target, the closing time at its own candle, nothing is booked without candles, and a live quote closes as before.
 
 ## App shell — `python3 tests/shell/ui.py`
 Section rail, Panda on the right (resize from its left edge), timeframe shortcuts, «Спросить Panda», status bar, light/dark theme (chart repaint, reload), GitHub star link and its one-time ask. 19 checks.
@@ -74,6 +75,7 @@ Section rail, Panda on the right (resize from its left edge), timeframe shortcut
 The office «Дейтрейдеры» is a port of the day-trader-skill project (MIT, Jake Schincariol); its test data (a stock's quotes, an extract of the House index) is not redistributed here, so without `tests/day/fixtures/` `run.mjs` and `office.mjs` say «skipped».
 - `run.mjs`: the rules against the numbers the author publishes for his example day (TSLA, 2026-10-19): the opening range and the trigger bar, the volume check, the stop and the targets, the Time Machine (same seed, same odds as CPython's `random`), the budget's four limits and its refusals, every block of the risk check, the alerts, the daily setups, the news tags, the House index.
 - `office.mjs`: the office loop on that day with a moving clock: the pipeline step by step, the paper fill, exit at the target / the stop / the flat-by time, a ticket that waits for «да», the daily limits, one entry per market a day.
+- `away.mjs` (no fixtures): the same for the office after a break — target, stop, gap, closing time, the next day, no candles.
 - `cot.mjs`: the CFTC's COT reports: shares worked out by hand from real rows, USDJPY turned over, crosses, the place in three years, the schedule, the spare text files, the site down, and the same trades with COT, without it and with the opposite numbers.
 - `ui.py`: the section in the browser (MOCK): rail, the pixel office, the tables, the rules dialog, a ticket (`--shots DIR` saves pictures).
 
